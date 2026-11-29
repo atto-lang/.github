@@ -12,6 +12,8 @@
 4. Executable backend acceptance: real native/JVM/Wasm/Native Image paths on each claimed target with positive, negative and lifecycle tests; record AOT and sanitizer evidence separately.
 5. Zed-Pkg compiler integration contract: manifest/import discovery, target-aware package identity, frozen-lock and artifact provenance, adversarial path/metadata tests and reproducible consumer builds.
 
+6. Compiler-native semantic indexing: AttoIndex is a mandatory AttoLang 1.0 release gate. All Tier 1 compilers must support opt-in semantic fact emission, incremental SQLite updates, and local read-only MCP queries. The index must not be a guest runtime dependency. See the canonical atto-spec release acceptance contract; implementation and evidence remain separate.
+
 ## P1 — portable parity and developer experience
 
 - Expand portable language conformance by vertical feature slices (collections, Option/Result and pipelines, generics, memory layout, standard I/O, modules/imports).
@@ -41,6 +43,10 @@
 | M4: distribution | Pinned Zed package and compiler consumer integration, supply-chain checks | Release or onboarding examples |
 
 Each milestone issue must have a directly responsible engineer, independent reviewer, prerequisites, exact test commands, pass/fail oracle and explicit definition of done.
+
+## AttoLang 1.0 blocking acceptance
+
+Release requires memory safety, actor isolation, full AOT compilation, stable core/alloc/std APIs, reliable asynchronous networking, ownership/borrow checking, Tier 1 compiler parity, **AttoIndex and local SQLite-backed MCP**. No release candidate qualifies if any mandatory gate is FAILED, UNSUPPORTED, or NOT_EXECUTED. Indexing acceptance includes real compiler-generated semantic relationships, forward/reverse reachability and slicing, incremental invalidation, transactional consistency, local MCP interoperability, and no mandatory guest runtime overhead. Indexing and non-indexing builds must have equivalent guest behavior. Do not interpret the addition of this gate as a claim of implemented support.
 
 ## Planning process
 
