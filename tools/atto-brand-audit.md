@@ -44,5 +44,8 @@ record construction are distinct implementation obligations.
 Independent bounded enumeration on 2026-12-04 covered 4,096 pairs of sets
 over six abstract records, 16,384 assertions and four defective gates
 detected (one-sided inclusion in either direction, accept-all, equal
-cardinality only). The Rust implementation and its six unit tests are
-NOT_EXECUTED until a real Rust runner receipt exists.
+cardinality only). The Rust scanner's six unit tests passed in [executed CI run 47378312398](https://github.com/gha-indie-worker/atto-ci/actions/runs/47378312398) (scanner blob `f6909f350ec55b4f14234da729b41aea0c9b1723`). The README gate fixture also passed six unit tests and six CLI integration checks in [run 47381531197](https://github.com/gha-indie-worker/atto-ci/actions/runs/47381531197). These are scoped public fixture receipts, not whole-tree or original-workflow execution.
+
+## Enforcement boundary
+
+The proposed reusable workflow is a review aid. A candidate branch can edit its own README, baseline, or workflow. Baseline changes require independent review; a trusted required status check must separately enforce the approved inputs and policy. Do not claim branch protection is installed or automatically regenerate exceptions. A passing README-only gate does not certify the rest of the repository.
