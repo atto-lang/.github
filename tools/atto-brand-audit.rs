@@ -13,12 +13,12 @@ const TERMS: &[&str] = &[
 
 fn candidate(line: &str) -> bool {
     let lower = line.to_ascii_lowercase();
-    TERMS.iter().any(|term| lower.contains(term))
+    TERMS.iter().any(|term| lower.contains(*term))
 }
 
 fn valid_path(path: &str) -> bool {
     !path.is_empty()
-        && !path.contains(['\t', '\r', '\n', '\\'])
+        && !path.chars().any(|c| matches!(c, '\t' | '\r' | '\n' | '\\'))
         && Path::new(path).components().all(|p| matches!(p, Component::Normal(_)))
         && path.split('/').all(|part| !part.is_empty() && part != "." && part != "..")
 }
