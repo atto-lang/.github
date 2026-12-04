@@ -5,7 +5,7 @@ Canonical atto-lang organization repository for the org profile, default communi
 
 ## Canonical naming and documentation migration
 
-[AttoLang](https://github.com/atto-lang) is the sole canonical project name; configure repository remotes as `https://github.com/atto-lang/.github.git` and refer to `.atto` in new examples. [atto-spec](https://github.com/atto-lang/atto-spec) owns normative grammar, ownership, lifetime, effects and actor contracts; [atto-platform-conformance](https://github.com/atto-lang/atto-platform-conformance) tracks executed verification. Distinguish design proposals from tested compiler support and do not advertise zero-step CI as guest conformance.
+[AttoLang](https://github.com/atto-lang) (formerly Oreslang / ores-lang) is the sole canonical project name. Use `atto` for the developer CLI ([atto-cli](https://github.com/atto-lang/atto-cli)), `attoc` for the compiler CLI (see the selected backend), and `.atto` for new source; legacy names are historical or explicit compatibility identifiers only; configure repository remotes as `https://github.com/atto-lang/.github.git` and refer to `.atto` in new examples. [atto-spec](https://github.com/atto-lang/atto-spec) owns normative grammar, ownership, lifetime, effects and actor contracts; [atto-platform-conformance](https://github.com/atto-lang/atto-platform-conformance) tracks executed verification. Distinguish design proposals from tested compiler support and do not advertise zero-step CI as guest conformance.
 
 ## Repository ownership and contribution routing
 
