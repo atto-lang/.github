@@ -1,0 +1,40 @@
+name: README branding audit
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  reviewed-readme:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Checkout reviewed central scanner
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/.github
+          ref: d85c847b6485bc0500df619af36540aef66382b7
+          path: .brand-audit-tool
+          persist-credentials: false
+      - name: Verify source and audit reviewed README
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git -C .brand-audit-tool rev-parse HEAD)" = d85c847b6485bc0500df619af36540aef66382b7
+          test "$(git hash-object .brand-audit-tool/tools/atto-brand-audit.rs)" = f6909f350ec55b4f14234da729b41aea0c9b1723
+          git rev-parse HEAD HEAD^{tree}
+          rustup toolchain install 1.88.0 --profile minimal
+          rustc +1.88.0 --edition=2021 -D warnings --test .brand-audit-tool/tools/atto-brand-audit.rs -o "$RUNNER_TEMP/brand-audit-tests"
+          "$RUNNER_TEMP/brand-audit-tests"
+          rustc +1.88.0 --edition=2021 -D warnings .brand-audit-tool/tools/atto-brand-audit.rs -o "$RUNNER_TEMP/brand-audit"
+          "$RUNNER_TEMP/brand-audit" --check .github/branding-reviewed.tsv README.md
