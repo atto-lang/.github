@@ -290,3 +290,49 @@ test('bounded evidence shape model: missing, pending, terminal and skipped recor
         }
   assert.equal(checked, 450);
 });
+
+test('a skipped dependency job does not establish runner-admission failure', () => {
+  assert.equal(classifyJobEvidence(complete([job(1, [], 'skipped', 0)])).status,
+    'PENDING_OR_INCONCLUSIVE');
+});
+test('mixed job evidence preserves real failure IDs without certifying incomplete metadata', () => {
+  const jobs = [job(1, [], 'failure', 0), job(2, [failed('test')], 'failure'),
+                job(3, [done('test')], 'success', null)];
+  const verdict = classifyJobEvidence(complete(jobs));
+  assert.equal(verdict.status, 'INCOMPLETE_JOB_EVIDENCE');
+  assert.deepEqual(verdict.failed_job_ids, [2]);
+  assert.deepEqual(verdict.zero_step_job_ids, [1]);
+  assert.deepEqual(verdict.job_ids, [3]);
+  jobs[2].runner_id = 0;
+  const inconsistent = classifyJobEvidence(complete(jobs));
+  assert.equal(inconsistent.status, 'INCONSISTENT_JOB_EVIDENCE');
+  assert.deepEqual(inconsistent.failed_job_ids, [2]);
+  assert.deepEqual(inconsistent.zero_step_job_ids, [1]);
+});
+test('bounded three-job evidence matrix preserves diagnostic precedence', () => {
+  const cases = {
+    good: id => job(id, [done('test')]),
+    zero: id => job(id, [], 'failure', 0),
+    failed: id => job(id, [failed('test')], 'failure'),
+    missing: id => job(id, [done('test')], 'success', null),
+    inconsistent: id => job(id, [done('test')], 'success', 0),
+    malformed: id => job(id, {}, 'failure', 0),
+    skipped: id => job(id, [], 'skipped', 0),
+    pending: id => ({...job(id, [], null, 0), status:'queued'}),
+  };
+  const kinds = Object.keys(cases);
+  let count = 0;
+  for (const a of kinds) for (const b of kinds) for (const c of kinds) {
+    const keys = [a,b,c];
+    const expected = keys.includes('missing') || keys.includes('malformed') ? 'INCOMPLETE_JOB_EVIDENCE' :
+      keys.includes('inconsistent') ? 'INCONSISTENT_JOB_EVIDENCE' :
+      keys.includes('zero') && keys.includes('failed') ? 'MIXED_ADMISSION_AND_TEST_FAILURE' :
+      keys.includes('zero') ? 'NOT_EXECUTED' : keys.includes('failed') ? 'TEST_FAILED' :
+      keys.includes('pending') || keys.includes('skipped') ? 'PENDING_OR_INCONCLUSIVE' :
+      'STEPFUL_RUN_REPORTED_SUCCESS';
+    assert.equal(classifyJobEvidence(complete(keys.map((k,i)=>cases[k](i+1)))).status,
+      expected, keys.join(','));
+    count++;
+  }
+  assert.equal(count, 512);
+});
