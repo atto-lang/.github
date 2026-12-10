@@ -10,17 +10,18 @@ import { classifyJobEvidence } from './ci-zero-step-classifier.mjs';
 const job = (id, steps, conclusion = 'success', runner_id = 1001) => ({
   id, name: `job-${id}`, steps, status: 'completed', conclusion, runner_id,
 });
+const complete = jobs => ({ total_count: jobs.length, jobs });
 const done = (name) => ({ name, status: 'completed', conclusion: 'success' });
 const failed = (name) => ({ name, status: 'completed', conclusion: 'failure' });
 
 test('zero-step failure is NOT_EXECUTED, never source failure', () => {
-  assert.equal(classifyJobEvidence({ jobs: [job(1, null, 'failure', 0)] }).status, 'NOT_EXECUTED');
+  assert.equal(classifyJobEvidence(complete([job(1, null, 'failure', 0)])).status, 'NOT_EXECUTED');
 });
 test('empty successful job is not a passing test', () => {
-  assert.equal(classifyJobEvidence({ jobs: [job(1, [], 'success')] }).status, 'NOT_EXECUTED');
+  assert.equal(classifyJobEvidence(complete([job(1, [], 'success')])).status, 'NOT_EXECUTED');
 });
 test('no job records fail closed', () => {
-  assert.equal(classifyJobEvidence({ jobs: [] }).status, 'NOT_EXECUTED');
+  assert.equal(classifyJobEvidence(complete([])).status, 'NOT_EXECUTED');
 });
 test('an empty REST job page contradicting a positive total is incomplete, never zero-step', () => {
   for (const total_count of [1, 101, -1, NaN]) {
@@ -38,18 +39,18 @@ test('missing or invalid REST job list is incomplete, not evidence of zero runne
 });
 
 test('a missing runner ID with completed steps is INCOMPLETE evidence, not zero-step', () => {
-  assert.equal(classifyJobEvidence({ jobs: [job(1, [done('checkout')], 'success', null)] }).status, 'INCOMPLETE_JOB_EVIDENCE');
+  assert.equal(classifyJobEvidence(complete([job(1, [done('checkout')], 'success', null)])).status, 'INCOMPLETE_JOB_EVIDENCE');
 });
 test('missing runner metadata never authorizes a pass', () => {
   const j = job(1, [done('checkout')]);
   delete j.runner_id;
-  assert.equal(classifyJobEvidence({ jobs: [j] }).status, 'INCOMPLETE_JOB_EVIDENCE');
+  assert.equal(classifyJobEvidence(complete([j])).status, 'INCOMPLETE_JOB_EVIDENCE');
 });
 test('runner_id zero with purported executed steps is inconsistent', () => {
-  assert.equal(classifyJobEvidence({ jobs: [job(1, [done('cargo test')], 'success', 0)] }).status, 'INCONSISTENT_JOB_EVIDENCE');
+  assert.equal(classifyJobEvidence(complete([job(1, [done('cargo test')], 'success', 0)])).status, 'INCONSISTENT_JOB_EVIDENCE');
 });
 test('one zero-step job blocks an otherwise green matrix', () => {
-  const result = classifyJobEvidence({ jobs: [job(1, [done('test')]), job(2, null, 'failure')] });
+  const result = classifyJobEvidence(complete([job(1, [done('test')]), job(2, null, 'failure')]));
   assert.equal(result.status, 'NOT_EXECUTED');
   assert.deepEqual(result.job_ids, [2]);
 });
@@ -64,33 +65,33 @@ test('a zero-step job cannot hide a genuine concurrent test failure', () => {
   assert.equal(result.total_steps, 2);
 });
 test('a real stepful test failure is a failure', () => {
-  const result = classifyJobEvidence({ jobs: [job(1, [done('checkout'), failed('cargo test')], 'failure')] });
+  const result = classifyJobEvidence(complete([job(1, [done('checkout'), failed('cargo test')], 'failure')]));
   assert.equal(result.status, 'TEST_FAILED');
   assert.equal(result.total_steps, 2);
 });
 test('success job containing a failed step is inconsistent, not passing', () => {
-  assert.equal(classifyJobEvidence({ jobs: [job(1, [done('checkout'), failed('test')])] }).status, 'INCONSISTENT_JOB_EVIDENCE');
+  assert.equal(classifyJobEvidence(complete([job(1, [done('checkout'), failed('test')])])).status, 'INCONSISTENT_JOB_EVIDENCE');
 });
 test('a missing step result blocks pass even if the job claims success', () => {
-  assert.equal(classifyJobEvidence({ jobs: [job(1, [done('checkout'), { name: 'test', status: 'in_progress', conclusion: null }])] }).status, 'PENDING_OR_INCONCLUSIVE');
+  assert.equal(classifyJobEvidence(complete([job(1, [done('checkout'), { name: 'test', status: 'in_progress', conclusion: null }])])).status, 'PENDING_OR_INCONCLUSIVE');
 });
 test('a cancelled stepful job cannot pass', () => {
-  assert.equal(classifyJobEvidence({ jobs: [job(1, [done('checkout')], 'cancelled')] }).status, 'PENDING_OR_INCONCLUSIVE');
+  assert.equal(classifyJobEvidence(complete([job(1, [done('checkout')], 'cancelled')])).status, 'PENDING_OR_INCONCLUSIVE');
 });
 test('a job with non-completed status and success conclusion is inconclusive', () => {
   const j = job(1, [done('test')]);
   j.status = 'in_progress';
-  assert.equal(classifyJobEvidence({ jobs: [j] }).status, 'PENDING_OR_INCONCLUSIVE');
+  assert.equal(classifyJobEvidence(complete([j])).status, 'PENDING_OR_INCONCLUSIVE');
 });
 test('a job with only skipped steps never passes', () => {
   const j = job(1, [{ name: 'test', status: 'completed', conclusion: 'skipped' }]);
-  const result = classifyJobEvidence({ jobs: [j] });
+  const result = classifyJobEvidence(complete([j]));
   assert.equal(result.status, 'PENDING_OR_INCONCLUSIVE');
   assert.equal(result.skipped_steps, 1);
 });
 test('an all-skipped second job cannot be hidden behind a successful first job', () => {
   const jobs = [job(1, [done('real test')]), job(2, [{ name: 'skipped test', status: 'completed', conclusion: 'skipped' }])];
-  assert.equal(classifyJobEvidence({ jobs }).status, 'PENDING_OR_INCONCLUSIVE');
+  assert.equal(classifyJobEvidence(complete(jobs)).status, 'PENDING_OR_INCONCLUSIVE');
 });
 test('a partial first page cannot report success', () => {
   const input = { total_count: 2, jobs: [job(1, [done('test')])] };
@@ -100,10 +101,10 @@ test('malformed or negative count cannot report success', () => {
   assert.equal(classifyJobEvidence({ total_count: -1, jobs: [job(1, [done('test')])] }).status, 'INCOMPLETE_JOB_EVIDENCE');
 });
 test('duplicate job ID means incomplete data', () => {
-  assert.equal(classifyJobEvidence({ jobs: [job(1, [done('test')]), job(1, [done('test')])] }).status, 'INCOMPLETE_JOB_EVIDENCE');
+  assert.equal(classifyJobEvidence(complete([job(1, [done('test')]), job(1, [done('test')])])).status, 'INCOMPLETE_JOB_EVIDENCE');
 });
 test('malformed nested job cannot report success', () => {
-  assert.equal(classifyJobEvidence({ jobs: [job(1, [done('test')]), null] }).status, 'INCOMPLETE_JOB_EVIDENCE');
+  assert.equal(classifyJobEvidence(complete([job(1, [done('test')]), null])).status, 'INCOMPLETE_JOB_EVIDENCE');
 });
 test('fully completed credible metadata means stepful report only, not source proof', () => {
   const result = classifyJobEvidence({ total_count: 1, jobs: [job(1, [done('checkout'), done('test')])] });
@@ -161,7 +162,7 @@ test('actual CLI exits 2 for zero-step evidence', () => {
   assert.equal(JSON.parse(output.stdout).status, 'NOT_EXECUTED');
 });
 test('actual CLI exits 1 on a real stepful failure', () => {
-  const output = executeWith({ jobs: [job(1, [failed('cargo test')], 'failure')] });
+  const output = executeWith(complete([job(1, [failed('cargo test')], 'failure')]));
   assert.equal(output.status, 1);
   assert.equal(JSON.parse(output.stdout).status, 'TEST_FAILED');
 });
@@ -184,4 +185,17 @@ test('invalid JSON is never a pass', () => {
   const output = executeWith('{broken json}', true);
   assert.equal(output.status, 2);
   assert.match(output.stderr, /INCONCLUSIVE/);
+});
+
+test('missing count cannot establish zero jobs, failed admission, or a full failed matrix', () => {
+  for (const jobs of [[], [job(1, [], 'failure', 0)], [job(1, [failed('cargo test')], 'failure')]]) {
+    const result = classifyJobEvidence({ jobs });
+    assert.equal(result.status, 'INCOMPLETE_JOB_EVIDENCE');
+    assert.equal(result.returned_jobs, jobs.length);
+  }
+});
+test('missing count CLI exits inconclusive rather than reporting a definitive test failure', () => {
+  const output = executeWith({ jobs: [job(1, [failed('cargo test')], 'failure')] });
+  assert.equal(output.status, 2);
+  assert.equal(JSON.parse(output.stdout).status, 'INCOMPLETE_JOB_EVIDENCE');
 });
