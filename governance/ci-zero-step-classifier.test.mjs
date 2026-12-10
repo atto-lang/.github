@@ -261,3 +261,32 @@ test('CLI does not start zero-step recovery from a malformed steps field', () =>
   assert.equal(output.status, 2);
   assert.equal(JSON.parse(output.stdout).status, 'INCOMPLETE_JOB_EVIDENCE');
 });
+
+test('bounded evidence shape model: missing, pending, terminal and skipped records', () => {
+  const success = done('test');
+  const fail = failed('test');
+  const skip = {status:'completed',conclusion:'skipped'};
+  let checked = 0;
+  for (const status of ['completed','queued','in_progress'])
+    for (const conclusion of ['success','failure','timed_out','cancelled',null])
+      for (const records of [undefined,null,[],{},false,'',[success],[fail],[skip],
+                              [success,{status:'in_progress',conclusion:'skipped'}]])
+        for (const runner_id of [0,42,null]) {
+          const j = {...job(1,records,conclusion,runner_id), status, runner_id};
+          let expected;
+          if (records !== null && !Array.isArray(records)) expected = 'INCOMPLETE_JOB_EVIDENCE';
+          else if (records === null || records.length === 0)
+            expected = status === 'completed' ? 'NOT_EXECUTED' : 'PENDING_OR_INCONCLUSIVE';
+          else if (runner_id === null) expected = 'INCOMPLETE_JOB_EVIDENCE';
+          else if (runner_id === 0) expected = 'INCONSISTENT_JOB_EVIDENCE';
+          else if (conclusion === 'success' && records.includes(fail)) expected = 'INCONSISTENT_JOB_EVIDENCE';
+          else if (status === 'completed' && ['failure','timed_out'].includes(conclusion) && records.includes(fail))
+            expected = 'TEST_FAILED';
+          else if (status === 'completed' && conclusion === 'success' && records.length === 1 && records[0] === success)
+            expected = 'STEPFUL_RUN_REPORTED_SUCCESS';
+          else expected = 'PENDING_OR_INCONCLUSIVE';
+          assert.equal(classifyJobEvidence(complete([j])).status, expected, JSON.stringify(j));
+          checked++;
+        }
+  assert.equal(checked, 450);
+});
