@@ -199,3 +199,38 @@ test('missing count CLI exits inconclusive rather than reporting a definitive te
   assert.equal(output.status, 2);
   assert.equal(JSON.parse(output.stdout).status, 'INCOMPLETE_JOB_EVIDENCE');
 });
+
+test('completed failed job without an executed failed step is inconclusive', () => {
+  for (const steps of [[{status:'completed', conclusion:'skipped'}],
+                        [done('setup')], [{status:'in_progress', conclusion:null}]]) {
+    assert.equal(classifyJobEvidence(complete([job(1, steps, 'failure')])).status,
+      'PENDING_OR_INCONCLUSIVE');
+  }
+});
+test('unfinished job with failure conclusion is not a definitive failure', () => {
+  const j = job(1, [failed('test')], 'failure');
+  j.status = 'in_progress';
+  assert.equal(classifyJobEvidence(complete([j])).status, 'PENDING_OR_INCONCLUSIVE');
+});
+test('bounded classifier failure witness model, including mixed matrices', () => {
+  const statuses = ['completed','in_progress','queued'];
+  const conclusions = ['failure','timed_out','success','cancelled',null];
+  const steps = [[], [{status:'completed',conclusion:'skipped'}],
+    [done('setup')], [failed('test')], [{status:'in_progress',conclusion:null}],
+    [{status:'completed',conclusion:'timed_out'}], [done('setup'),failed('test')]];
+  let checked = 0;
+  for (const status of statuses) for (const conclusion of conclusions)
+    for (const records of steps) for (const runner of [0,42,null])
+      for (const mixed of [false,true]) {
+        const j = {...job(1,records,conclusion,runner),status};
+        const jobs = mixed ? [j,job(2,[],'failure',0)] : [j];
+        const observed = classifyJobEvidence(complete(jobs)).status;
+        const failure = status === 'completed' && ['failure','timed_out'].includes(conclusion)
+          && runner === 42 && records.some(s => s.status === 'completed'
+            && ['failure','timed_out'].includes(s.conclusion));
+        assert.equal(['TEST_FAILED','MIXED_ADMISSION_AND_TEST_FAILURE'].includes(observed),
+          failure, JSON.stringify({status,conclusion,records,runner,mixed}));
+        checked++;
+      }
+  assert.equal(checked,630);
+});
