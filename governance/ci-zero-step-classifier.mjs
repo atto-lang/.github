@@ -96,7 +96,10 @@ export function classifyJobEvidence(input) {
     if (job.conclusion === 'success' && jobFailedStep) {
       inconsistent.push(identifier);
     } else if (job.conclusion === 'failure' || job.conclusion === 'timed_out') {
-      failed.push(identifier);
+      // A failed job conclusion alone is not evidence of an executed failure.
+      // All-skipped, unfinished or setup-only records need more investigation.
+      if (job.status === 'completed' && jobFailedStep) failed.push(identifier);
+      else incomplete = true;
     } else if (job.conclusion !== 'success' || jobIncompleteStep ||
                jobExecutedSteps === 0 || job.status !== 'completed') {
       incomplete = true;
