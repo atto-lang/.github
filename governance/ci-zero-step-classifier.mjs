@@ -35,6 +35,7 @@ export function classifyJobEvidence(input) {
   const zeroStep = [];
   const missingRunner = [];
   const inconsistent = [];
+  const malformedSteps = [];
   let incomplete = false;
   const seenIds = new Set();
 
@@ -55,8 +56,15 @@ export function classifyJobEvidence(input) {
     // alongside completed steps is INCOMPLETE evidence, not proof of
     // an actual zero-step admission failure. An explicit runner_id=0 with
     // populated steps is contradictory evidence.
-    if (!Array.isArray(job.steps) || job.steps.length === 0) {
-      zeroStep.push(identifier);
+    // Explicit null/empty terminal steps are evidence of nonexecution;
+    // an absent or malformed field is not a complete job observation.
+    if (job.steps !== null && !Array.isArray(job.steps)) {
+      malformedSteps.push(identifier);
+      continue;
+    }
+    if (job.steps === null || job.steps.length === 0) {
+      if (job.status === 'completed') zeroStep.push(identifier);
+      else incomplete = true;
       continue;
     }
     if (!Number.isSafeInteger(job.runner_id)) {
@@ -76,7 +84,7 @@ export function classifyJobEvidence(input) {
         jobIncompleteStep = true;
         continue;
       }
-      if (step.conclusion === 'skipped') {
+      if (step.status === 'completed' && step.conclusion === 'skipped') {
         skippedSteps++;
         continue;
       }
@@ -104,6 +112,15 @@ export function classifyJobEvidence(input) {
                jobExecutedSteps === 0 || job.status !== 'completed') {
       incomplete = true;
     }
+  }
+
+  // Incomplete record structure must not trigger runner recovery. Preserve
+  // separately observed failure/zero-step identities for diagnostics.
+  if (malformedSteps.length) {
+    return verdict('INCOMPLETE_JOB_EVIDENCE', 'missing or malformed job steps field', {
+      job_ids: malformedSteps, failed_job_ids: failed, zero_step_job_ids: zeroStep,
+      total_steps: totalSteps, skipped_steps: skippedSteps,
+    });
   }
 
   // Report known stepful failures without hiding concurrent zero-step
