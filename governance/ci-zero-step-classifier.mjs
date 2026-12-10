@@ -17,27 +17,16 @@ export function classifyJobEvidence(input) {
       total_steps: 0,
     });
   }
-  if (jobs.length === 0) {
-    // A partial/failed page with an advertised positive job count is not a
-    // genuine zero-job run; misclassifying it could trigger needless recovery.
-    if (isObject(input) && 'total_count' in input &&
-        (!Number.isSafeInteger(input.total_count) || input.total_count !== 0)) {
-      return verdict('INCOMPLETE_JOB_EVIDENCE', 'empty page contradicts REST job count', {
-        reported_total: input.total_count, returned_jobs: 0, total_steps: 0,
-      });
-    }
-    return verdict('NOT_EXECUTED', 'no job records', { total_steps: 0 });
+  // REST wrappers may expose only the first page. Require the advertised
+  // count before ANY definitive diagnosis, not just before success.
+  if (!Array.isArray(input) &&
+      (!Number.isSafeInteger(input.total_count) || input.total_count !== jobs.length)) {
+    return verdict('INCOMPLETE_JOB_EVIDENCE', 'missing or mismatched REST pagination total_count', {
+      reported_total: input.total_count, returned_jobs: jobs.length, total_steps: 0,
+    });
   }
-
-  // GitHub paginates job listings. The first 100 jobs are not a full verdict
-  // when total_count > jobs.length; never silently green an incomplete page.
-  if (isObject(input) && 'total_count' in input) {
-    if (!Number.isSafeInteger(input.total_count) ||
-        input.total_count !== jobs.length) {
-      return verdict('INCOMPLETE_JOB_EVIDENCE', 'job count/pagination mismatch', {
-        reported_total: input.total_count, returned_jobs: jobs.length, total_steps: 0,
-      });
-    }
+  if (jobs.length === 0) {
+    return verdict('NOT_EXECUTED', 'no job records', { total_steps: 0 });
   }
 
   let totalSteps = 0;
@@ -146,15 +135,6 @@ export function classifyJobEvidence(input) {
   }
   if (incomplete || totalSteps === 0) {
     return verdict('PENDING_OR_INCONCLUSIVE', 'not every job/step has sufficient completed evidence', {
-      total_steps: totalSteps, skipped_steps: skippedSteps,
-    });
-  }
-
-  // The GitHub REST jobs response supplies total_count. Without it, an
-  // object may be only the first page; a standalone array is explicitly a
-  // caller-supplied complete snapshot and still not a source attestation.
-  if (!Array.isArray(input) && !('total_count' in input)) {
-    return verdict('INCOMPLETE_JOB_EVIDENCE', 'missing REST pagination total_count', {
       total_steps: totalSteps, skipped_steps: skippedSteps,
     });
   }
