@@ -234,3 +234,30 @@ test('bounded classifier failure witness model, including mixed matrices', () =>
       }
   assert.equal(checked,630);
 });
+
+test('missing and malformed steps are incomplete even beside a real zero-step job', () => {
+  for (const records of [undefined, {}, false, '', 0]) {
+    const malformed = job(1, records, 'failure', 0);
+    if (records === undefined) delete malformed.steps;
+    for (const jobs of [[malformed], [malformed, job(2, [], 'failure', 0)]]) {
+      const observed = classifyJobEvidence(complete(jobs));
+      assert.equal(observed.status, 'INCOMPLETE_JOB_EVIDENCE');
+      assert.deepEqual(observed.job_ids, [1]);
+    }
+  }
+});
+test('queued or running empty jobs are pending, not terminal admission failures', () => {
+  for (const status of ['queued','in_progress','waiting']) for (const records of [null,[]]) {
+    const j = {...job(1, records, null, 0), status};
+    assert.equal(classifyJobEvidence(complete([j])).status, 'PENDING_OR_INCONCLUSIVE');
+  }
+});
+test('noncompleted skipped record cannot authorize a stepful success', () => {
+  const j = job(1, [done('checkout'), {status:'in_progress',conclusion:'skipped'}]);
+  assert.equal(classifyJobEvidence(complete([j])).status, 'PENDING_OR_INCONCLUSIVE');
+});
+test('CLI does not start zero-step recovery from a malformed steps field', () => {
+  const output = executeWith(complete([job(1, {}, 'failure', 0)]));
+  assert.equal(output.status, 2);
+  assert.equal(JSON.parse(output.stdout).status, 'INCOMPLETE_JOB_EVIDENCE');
+});
