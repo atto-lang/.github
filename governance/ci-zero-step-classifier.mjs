@@ -17,27 +17,16 @@ export function classifyJobEvidence(input) {
       total_steps: 0,
     });
   }
-  if (jobs.length === 0) {
-    // A partial/failed page with an advertised positive job count is not a
-    // genuine zero-job run; misclassifying it could trigger needless recovery.
-    if (isObject(input) && 'total_count' in input &&
-        (!Number.isSafeInteger(input.total_count) || input.total_count !== 0)) {
-      return verdict('INCOMPLETE_JOB_EVIDENCE', 'empty page contradicts REST job count', {
-        reported_total: input.total_count, returned_jobs: 0, total_steps: 0,
-      });
-    }
-    return verdict('NOT_EXECUTED', 'no job records', { total_steps: 0 });
+  // REST wrappers may expose only the first page. Require the advertised
+  // count before ANY definitive diagnosis, not just before success.
+  if (!Array.isArray(input) &&
+      (!Number.isSafeInteger(input.total_count) || input.total_count !== jobs.length)) {
+    return verdict('INCOMPLETE_JOB_EVIDENCE', 'missing or mismatched REST pagination total_count', {
+      reported_total: input.total_count, returned_jobs: jobs.length, total_steps: 0,
+    });
   }
-
-  // GitHub paginates job listings. The first 100 jobs are not a full verdict
-  // when total_count > jobs.length; never silently green an incomplete page.
-  if (isObject(input) && 'total_count' in input) {
-    if (!Number.isSafeInteger(input.total_count) ||
-        input.total_count !== jobs.length) {
-      return verdict('INCOMPLETE_JOB_EVIDENCE', 'job count/pagination mismatch', {
-        reported_total: input.total_count, returned_jobs: jobs.length, total_steps: 0,
-      });
-    }
+  if (jobs.length === 0) {
+    return verdict('NOT_EXECUTED', 'no job records', { total_steps: 0 });
   }
 
   let totalSteps = 0;
@@ -46,6 +35,7 @@ export function classifyJobEvidence(input) {
   const zeroStep = [];
   const missingRunner = [];
   const inconsistent = [];
+  const malformedSteps = [];
   let incomplete = false;
   const seenIds = new Set();
 
@@ -66,8 +56,15 @@ export function classifyJobEvidence(input) {
     // alongside completed steps is INCOMPLETE evidence, not proof of
     // an actual zero-step admission failure. An explicit runner_id=0 with
     // populated steps is contradictory evidence.
-    if (!Array.isArray(job.steps) || job.steps.length === 0) {
-      zeroStep.push(identifier);
+    // Explicit null/empty terminal steps are evidence of nonexecution;
+    // an absent or malformed field is not a complete job observation.
+    if (job.steps !== null && !Array.isArray(job.steps)) {
+      malformedSteps.push(identifier);
+      continue;
+    }
+    if (job.steps === null || job.steps.length === 0) {
+      if (job.status === 'completed' && job.conclusion !== 'skipped') zeroStep.push(identifier);
+      else incomplete = true;
       continue;
     }
     if (!Number.isSafeInteger(job.runner_id)) {
@@ -87,7 +84,7 @@ export function classifyJobEvidence(input) {
         jobIncompleteStep = true;
         continue;
       }
-      if (step.conclusion === 'skipped') {
+      if (step.status === 'completed' && step.conclusion === 'skipped') {
         skippedSteps++;
         continue;
       }
@@ -107,11 +104,32 @@ export function classifyJobEvidence(input) {
     if (job.conclusion === 'success' && jobFailedStep) {
       inconsistent.push(identifier);
     } else if (job.conclusion === 'failure' || job.conclusion === 'timed_out') {
-      failed.push(identifier);
+      // A failed job conclusion alone is not evidence of an executed failure.
+      // All-skipped, unfinished or setup-only records need more investigation.
+      if (job.status === 'completed' && jobFailedStep) failed.push(identifier);
+      else incomplete = true;
     } else if (job.conclusion !== 'success' || jobIncompleteStep ||
                jobExecutedSteps === 0 || job.status !== 'completed') {
       incomplete = true;
     }
+  }
+
+  // Incomplete record structure must not trigger runner recovery. Preserve
+  // separately observed failure/zero-step identities for diagnostics.
+  if (malformedSteps.length || missingRunner.length) {
+    return verdict('INCOMPLETE_JOB_EVIDENCE',
+      malformedSteps.length ? 'missing or malformed job steps field' :
+        'job steps exist but runner metadata is missing', {
+      job_ids: [...malformedSteps, ...missingRunner], failed_job_ids: failed,
+      zero_step_job_ids: zeroStep, inconsistent_job_ids: inconsistent,
+      total_steps: totalSteps, skipped_steps: skippedSteps,
+    });
+  }
+  if (inconsistent.length) {
+    return verdict('INCONSISTENT_JOB_EVIDENCE', 'job result contradicts executed steps', {
+      job_ids: inconsistent, failed_job_ids: failed, zero_step_job_ids: zeroStep,
+      total_steps: totalSteps, skipped_steps: skippedSteps,
+    });
   }
 
   // Report known stepful failures without hiding concurrent zero-step
@@ -129,16 +147,6 @@ export function classifyJobEvidence(input) {
       job_ids: zeroStep, total_steps: totalSteps, skipped_steps: skippedSteps,
     });
   }
-  if (missingRunner.length) {
-    return verdict('INCOMPLETE_JOB_EVIDENCE', 'job steps exist but runner metadata is missing', {
-      job_ids: missingRunner, total_steps: totalSteps, skipped_steps: skippedSteps,
-    });
-  }
-  if (inconsistent.length) {
-    return verdict('INCONSISTENT_JOB_EVIDENCE', 'job result contradicts executed steps', {
-      job_ids: inconsistent, total_steps: totalSteps, skipped_steps: skippedSteps,
-    });
-  }
   if (failed.length) {
     return verdict('TEST_FAILED', 'stepful job(s) failed', {
       job_ids: failed, total_steps: totalSteps, skipped_steps: skippedSteps,
@@ -146,15 +154,6 @@ export function classifyJobEvidence(input) {
   }
   if (incomplete || totalSteps === 0) {
     return verdict('PENDING_OR_INCONCLUSIVE', 'not every job/step has sufficient completed evidence', {
-      total_steps: totalSteps, skipped_steps: skippedSteps,
-    });
-  }
-
-  // The GitHub REST jobs response supplies total_count. Without it, an
-  // object may be only the first page; a standalone array is explicitly a
-  // caller-supplied complete snapshot and still not a source attestation.
-  if (!Array.isArray(input) && !('total_count' in input)) {
-    return verdict('INCOMPLETE_JOB_EVIDENCE', 'missing REST pagination total_count', {
       total_steps: totalSteps, skipped_steps: skippedSteps,
     });
   }
