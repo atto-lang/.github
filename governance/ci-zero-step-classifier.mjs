@@ -63,7 +63,7 @@ export function classifyJobEvidence(input) {
       continue;
     }
     if (job.steps === null || job.steps.length === 0) {
-      if (job.status === 'completed') zeroStep.push(identifier);
+      if (job.status === 'completed' && job.conclusion !== 'skipped') zeroStep.push(identifier);
       else incomplete = true;
       continue;
     }
@@ -116,9 +116,18 @@ export function classifyJobEvidence(input) {
 
   // Incomplete record structure must not trigger runner recovery. Preserve
   // separately observed failure/zero-step identities for diagnostics.
-  if (malformedSteps.length) {
-    return verdict('INCOMPLETE_JOB_EVIDENCE', 'missing or malformed job steps field', {
-      job_ids: malformedSteps, failed_job_ids: failed, zero_step_job_ids: zeroStep,
+  if (malformedSteps.length || missingRunner.length) {
+    return verdict('INCOMPLETE_JOB_EVIDENCE',
+      malformedSteps.length ? 'missing or malformed job steps field' :
+        'job steps exist but runner metadata is missing', {
+      job_ids: [...malformedSteps, ...missingRunner], failed_job_ids: failed,
+      zero_step_job_ids: zeroStep, inconsistent_job_ids: inconsistent,
+      total_steps: totalSteps, skipped_steps: skippedSteps,
+    });
+  }
+  if (inconsistent.length) {
+    return verdict('INCONSISTENT_JOB_EVIDENCE', 'job result contradicts executed steps', {
+      job_ids: inconsistent, failed_job_ids: failed, zero_step_job_ids: zeroStep,
       total_steps: totalSteps, skipped_steps: skippedSteps,
     });
   }
@@ -136,16 +145,6 @@ export function classifyJobEvidence(input) {
   if (zeroStep.length) {
     return verdict('NOT_EXECUTED', 'one or more jobs have no admitted runner or executed steps', {
       job_ids: zeroStep, total_steps: totalSteps, skipped_steps: skippedSteps,
-    });
-  }
-  if (missingRunner.length) {
-    return verdict('INCOMPLETE_JOB_EVIDENCE', 'job steps exist but runner metadata is missing', {
-      job_ids: missingRunner, total_steps: totalSteps, skipped_steps: skippedSteps,
-    });
-  }
-  if (inconsistent.length) {
-    return verdict('INCONSISTENT_JOB_EVIDENCE', 'job result contradicts executed steps', {
-      job_ids: inconsistent, total_steps: totalSteps, skipped_steps: skippedSteps,
     });
   }
   if (failed.length) {
