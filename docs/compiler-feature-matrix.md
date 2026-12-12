@@ -2,7 +2,7 @@
 
 > **Status:** Architecture targets and ownership mapping — **NOT** a claim of implemented or certified parity.  
 > **Updated:** 2026-11-19 (PR- and conversation-audited architecture target; sampled evidence, not exact-head certification)  
-> **Scope:** 11 `atto-source.*` backends, actor runtime, tenant isolation, permissions, compilation, and real-time capabilities.  
+> **Scope:** 14 `atto-source.*` repositories (source compilers, execution hosts and restricted profiles), actor runtime, tenant isolation, permissions, compilation, and real-time capabilities. The November 19 evidence snapshot below remains historical; the December 12 strategy extension is not recertification.  
 > **Normative sources:** [atto-spec](https://github.com/atto-lang/atto-spec), [atto-target-profiles](https://github.com/atto-lang/atto-target-profiles), [atto-platform-conformance](https://github.com/atto-lang/atto-platform-conformance).  
 > **Related policy:** [Architecture orientation](../ARCHITECTURE.md); [AOT / zero-GC proposal](https://github.com/atto-lang/.github/pull/1).
 
@@ -18,6 +18,16 @@
 | **—** | Outside this backend's intended supported profile. |
 
 **Critical naming distinction:** `atto-source.rs` implements a Rust-authored compiler that emits Wasm and can itself be built for wasm32; `atto-source.wasm` owns a separate Wasm integration, binary-admission and worker execution path. Do **not** count them as two independently proven, general-purpose source compilers.
+
+## Strategy extension (December 12, 2026)
+
+One language, multiple execution engines: portable programs have the same observable semantics on every admitted compiler/host/profile combination. Target constraints can restrict admission, not change the meaning of an admitted program. The 14 repositories are not 14 independent source compilers.
+
+- **.rs** owns the Rust-authored portable source-to-Wasm compiler; **.wasm** and **.wasmtime** own JS-hosted and native Wasm execution respectively. Qualify the producer and each host independently and test compatible artifacts across hosts.
+- **.rust** is a separate Rust-authored native engine with its own machine-code emission. **.mini** is the actor-free strict native AOT distribution using Rust and Cranelift; it must reject actor-dependent code, not emulate it.
+- **.atto** owns the Atto-authored self-hosting bootstrap; **.realtime** owns restricted timing/resource admission and analysis, not a claim of an independent complete runtime; **.hdl** owns synthesizable subsets.
+
+The three additional repository roles below are architecture targets only. Their README scopes and narrow reported milestones are not independently re-executed evidence: [Wasmtime](https://github.com/atto-lang/atto-source.wasmtime), [Rust native](https://github.com/atto-lang/atto-source.rust), [Mini](https://github.com/atto-lang/atto-source.mini). No release or support status is promoted by this extension.
 
 ## 0. Audited current implementation evidence (November 19, 2026)
 
@@ -54,6 +64,9 @@
 | **`atto-source.atto`** | H | H | H | H | H | S | S | H | H | H | H |
 | **`atto-source.hdl`** | — | — | — | — | — | C | — | — | — | — | — |
 | **`atto-source.realtime`** | H | — | — | — | — | P | — | — | — | H (profile) | H (profile) |
+| **`atto-source.wasmtime`** | P (offline Wasm precompile) | — | P | — | — (sealed runner) | S | S | — | — | — | — |
+| **`atto-source.rust`** | P | — | — | — | S | S | S | — | — | — | — |
+| **`atto-source.mini`** | P | — | — | — | — | C | — | — | — | — | — |
 
 Wasm *emission* and Wasm *admission/hosting* are distinct responsibilities: `atto-source.rs` is the Rust-written source-to-Wasm compiler; `atto-source.wasm` is an execution/integration host with a constrained LLVM bridge. Node/Bun are intended platform categories; Bun compatibility is not certified here. Graal Native Image and .NET NativeAOT have no production JIT inside the resulting AOT binary; their JVM/CoreCLR developer hosts may JIT. All dynamic instrumentation/hot-loading cells are targets, not evidence of arbitrary executable patching.
 
@@ -72,6 +85,9 @@ Wasm *emission* and Wasm *admission/hosting* are distinct responsibilities: `att
 | **`atto-source.atto`** | H | H | H | P | H | H | H | H | H |
 | **`atto-source.hdl`** | — | — | — | C | — | P | S | C | C |
 | **`atto-source.realtime`** | H | — | — | S | S | S | P | H | H |
+| **`atto-source.wasmtime`** | P (host) | — | P | P | P | P | P | G | G |
+| **`atto-source.rust`** | S | — | — | P | S | P | S | G | G |
+| **`atto-source.mini`** | — | — | — | C | C | P | — | — | — |
 
 **Security model:** the central ambition is multiple mutually untrusted tenants in one OS process. Every socket capability is brokered per tenant, independently authorized for `read`/`write`/`accept`/`connect`/`bind`, revocable, quota-bound and generation-checked. Deny filesystem, subprocess, environment and arbitrary foreign-code I/O unless the policy explicitly permits access. Limit permitted I/O to explicitly brokered network activity for the untrusted profile.
 
@@ -98,6 +114,9 @@ Wasm *emission* and Wasm *admission/hosting* are distinct responsibilities: `att
 | **`atto-source.atto`** | H | H | H | H | H | H | H | H | H | H | H |
 | **`atto-source.hdl`** | C | C | — | — | C (static) | P | C | — | — | C | C |
 | **`atto-source.realtime`** | H | S | H (profile gate) | — | P | H (bounded profile) | P | H | H | H | H |
+| **`atto-source.wasmtime`** | S | S | H | — | S | P | P | S | S | S | S |
+| **`atto-source.rust`** | P | S | P | — | P | P | P | P | S | S | S |
+| **`atto-source.mini`** | — | — | P | — | — | P | — | — | — | — | — |
 
 "Zero guest GC" means deterministic or explicitly controlled reclamation of **guest actor-owned allocations**, not elimination of all host-runtime GC. Actor stack implementations may be native stacks, guarded stack segments or compiler-managed continuation frames. No host process survival from a guest stack overflow or native segmentation fault is guaranteed until specifically proven.
 
@@ -124,6 +143,9 @@ Wasm *emission* and Wasm *admission/hosting* are distinct responsibilities: `att
 | **`atto-source.atto`** | P | P | P | H | H | H | H | — | P | P |
 | **`atto-source.hdl`** | C | C | C | C | C | P (qualified hardware) | P | P | — | P |
 | **`atto-source.realtime`** | H (backend) | H (backend) | H (backend) | P | P (profile) | P (profile) | P | S | — | P |
+| **`atto-source.wasmtime`** | H (producer) | H (producer) | H/S | S | S | — | — | — | — | P |
+| **`atto-source.rust`** | P | P | P | P | S | C | S | — | — | P |
+| **`atto-source.mini`** | P | — | C (non-actor) | — | C | — | S | — | — | P |
 
 ### Real-time definitions
 
@@ -149,13 +171,16 @@ Wasm *emission* and Wasm *admission/hosting* are distinct responsibilities: `att
 | [`atto-source.atto`](https://github.com/atto-lang/atto-source.atto) | Future self-hosted compiler | Stage-0 seed compiled by a pinned external LLVM compiler (not self-hosted) | Inherits the selected backend's runtime |
 | [`atto-source.hdl`](https://github.com/atto-lang/atto-source.hdl) | Hardware-description/synthesizable subset | Hardware-target isolation to be defined with explicit external I/O constraints | Static, bounded buffers and hardware resources |
 | [`atto-source.realtime`](https://github.com/atto-lang/atto-source.realtime) | Planned timing analysis and constrained real-time compilation profiles (currently bootstrap-only) | Inherits selected backend isolation and code generation; no standalone JVM/.NET compiler | Target-profile bounds on selected backend memory, stacks, scheduling and worst-case timing |
+| [`atto-source.wasmtime`](https://github.com/atto-lang/atto-source.wasmtime) | Native server-side Wasm execution, offline precompilation and compiler-free runner | Wasmtime host; experimental, production admission disabled | Bounded guest linear memory and explicit host resources (targets) |
+| [`atto-source.rust`](https://github.com/atto-lang/atto-source.rust) | Independent Rust-native compiler and actor runtime; verified IR and machine-code emission | Native runtime; no certified hostile guest admission | Ownership-based deterministic memory management (target) |
+| [`atto-source.mini`](https://github.com/atto-lang/atto-source.mini) | Minimal actor-free Rust/Cranelift strict native AOT distribution | No actors, JIT, interpreter or runtime compiler | Deterministic ownership-based cleanup and zero process GC release target |
 
 ## 6. Reverse map — feature → compiler owners
 
 | Feature | Intended owners / participants |
 | --- | --- |
-| **Native executable AOT** | llvm, java (Graal Native Image), net (NativeAOT), forge as targets; direct-CIL .net has a narrow executed NativeAOT guest; Cranelift currently has scalar JIT, not full native AOT |
-| **Wasm guest compiler/host** | rs emits guest Wasm; wasm owns Wasm runtime/binary admission; llvm can target Wasm |
+| **Native executable AOT** | llvm, java (Graal Native Image), net (NativeAOT), forge, cranelift, rust and mini as targets; mini is actor-free. Wasmtime offline compilation of Wasm is a distinct artifact and host qualification path. See dated evidence above; no full-language support is implied. |
+| **Wasm guest compiler/host** | rs emits guest Wasm; wasm owns JS-hosted execution and binary admission; wasmtime owns native Wasm execution and offline precompilation; llvm can produce compatible Wasm |
 | **Native custom TenantVM** | llvm and forge primary design targets; Cranelift should reuse their security contract, not invent an independent sandbox; none certified for malicious in-process native guest execution |
 | **Graal isolate-backed tenancy** | java |
 | **Wasm-backed .NET tenancy** | net (host) + Wasmtime Stores as a planned, denied-production, strict-AOT guest sandbox |
@@ -189,6 +214,29 @@ The reverse map expresses architecture responsibility and does not grant indepen
 | **Actor organization** | Proposed ActorRegistry, ActorGroups, supervisor CONTROL, typed job admission, atomic children, dynamic graphs, mailbox lifecycle and telemetry sidecar semantics. Candidate [spec #112](https://github.com/atto-lang/atto-spec/pull/112) and [#113](https://github.com/atto-lang/atto-spec/pull/113) are not portable guest support. |
 | **Safe ownership** | borrow!, take!, share!, copy!, copy!!, pin!, drop! must preserve moves/loans across actor send, suspension, cancellation and error exit. |
 | **Proof receipts** | Exact source/tree and toolchain SHA; compiled positive/negative guest cases, targeted platform, nonzero CI steps and explicit PASSED/FAILED/UNSUPPORTED/NOT_EXECUTED. |
+
+### Profile-aware completion criteria
+
+For each feature and admitted target, identify the specification version, producer, execution host (if separate), execution mode, target profile and applicable shared source version. Track parsing, type checking, ownership checking, IR, code generation, guest execution, optimization and AOT independently. Require the same normative observable results and rejection categories for compatible portable programs; normalize only explicitly platform-dependent observations. A restricted target must reject non-admitted programs before emitting an executable artifact, or at the defined admission boundary for execution hosts. A missing implementation is not a successful unsupported test.
+
+For each strategic role, require its distinguishing executable evidence before marking the role complete:
+
+| Repository | Qualification target (not executed by this matrix) |
+| --- | --- |
+| java | JVM and Native Image guest equivalence; typed polyglot boundary tests |
+| llvm | Optimized native AOT equivalence; resource bounds and target-specific timing evidence |
+| forge | Baseline/JIT/AOT differential guest results and generation lifecycle tests |
+| net | Standalone NativeAOT guests on declared Windows/Linux targets |
+| cranelift | Native guest equivalence plus cold/warm compilation measurements |
+| rs | Portable source-to-Wasm guest execution and invalid-source rejection |
+| wasm | Compatible Wasm artifacts executed on each declared JS host |
+| wasmtime | Offline-precompiled artifact and separate compiler-free native runner receipts |
+| js | Direct emitted JS guest execution; checked arithmetic and typed interoperability |
+| rust | Independent native emission, typed IR verification and guest results |
+| atto | Stage 1/2/3 compiler rebuild and reproducibility/equivalence evidence |
+| hdl | RTL simulation, synthesis and reference-equivalence checks on admitted subset |
+| realtime | Bounded resource/deadline admission and qualified target timing evidence |
+| mini | Standalone actor-free AOT, negative actor admission, linkage and deterministic cleanup evidence |
 
 ### Fault-containment requirements
 
