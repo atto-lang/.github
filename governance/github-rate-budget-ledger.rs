@@ -162,7 +162,7 @@ mod tests {
         assert_eq!(actual,expected.unwrap_or(s),"{s:?} {event:?}");
         invariant(actual);
         edges += 1;
-        admitted += usize::from(result.is_ok());
+        admitted += result.is_ok() as usize;
         if seen.insert(actual) { queue.push_back(actual); }
       }
     }
@@ -183,7 +183,7 @@ mod tests {
         ledger.apply(Event::Reserve {scope:9,epoch:7,ticket:i%2}).is_ok()
       })
     }).collect();
-    assert_eq!(workers.into_iter().map(|w| usize::from(w.join().unwrap())).sum::<usize>(),1);
+    assert_eq!(workers.into_iter().map(|w| w.join().unwrap() as usize).sum::<usize>(),1);
     let s = *ledger.0.lock().unwrap();
     assert_eq!(s.remaining,0);
     invariant(s);
