@@ -1,0 +1,56 @@
+name: GitHub rate-budget model
+on:
+  pull_request:
+    paths:
+      - 'governance/github-rate-budget*.smt2'
+      - '.github/workflows/github-rate-budget-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Prove exact models and detect weakened transitions
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends z3
+          z3 --version
+          single=governance/github-rate-budget-admission.smt2
+          multi=governance/github-rate-budget-multi-ticket.smt2
+          test "$(git hash-object "$single")" = 232bc33dd358ff948a9dc9979fd775bc074ed996
+          test "$(git hash-object "$multi")" = de7591fa527da2dfb8bcdbf69370c4f3b1989252
+          expected() { for ((i=0;i<$1;i++)); do echo unsat; done; for ((i=0;i<$2;i++)); do echo sat; done; }
+          timeout 30 z3 "$single" > "$RUNNER_TEMP/single.out"
+          diff -u <(expected 6 3) "$RUNNER_TEMP/single.out"
+          timeout 30 z3 "$multi" > "$RUNNER_TEMP/multi.out"
+          diff -u <(expected 9 4) "$RUNNER_TEMP/multi.out"
+          mutant() {
+            local name="$1" expr="$2" obligation="$3"
+            sed "$expr" "$multi" > "$RUNNER_TEMP/mutant.smt2"
+            if cmp -s "$multi" "$RUNNER_TEMP/mutant.smt2"; then echo "mutation did not apply: $name" >&2; return 1; fi
+            timeout 30 z3 "$RUNNER_TEMP/mutant.smt2" > "$RUNNER_TEMP/mutant.out"
+            test "$(wc -l < "$RUNNER_TEMP/mutant.out")" -eq 13
+            if grep -Ev '^(sat|unsat)$' "$RUNNER_TEMP/mutant.out"; then return 1; fi
+            test "$(sed -n "${obligation}p" "$RUNNER_TEMP/mutant.out")" = sat
+            echo "MUTANT_KILLED $name obligation=$obligation"
+          }
+          mutant overspend 's/(> left 0)/(>= left 0)/g' 9
+          mutant stale 's/(= observedEpoch epoch)/true/g' 2
+          mutant unresolved-reset 's/(distinct p 1) (distinct q 1)/true/g' 3
+          mutant replayed-reset 's/(> observedEpoch epoch)/(>= observedEpoch epoch)/g' 4
+          mutant ignore-stop 's/(not stopped) freshReceipt/freshReceipt/g' 5
+          mutant unknown-refund 's/(or fP fQ) 1 0/(or fP fQ sP sQ) 1 0/g' 6
+          mutant duplicate-refund 's/(= act 5) freshReceipt (= p 1)/(= act 5) freshReceipt (or (= p 1) (= p 3))/g' 7
+          git diff --quiet HEAD --
+          echo 'RATE_BUDGET_ABSTRACT_PASS obligations=15 witnesses=7 killed=7'

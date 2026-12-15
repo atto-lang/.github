@@ -1,0 +1,35 @@
+name: GitHub rate-budget Rust reference
+on:
+  pull_request:
+    paths:
+      - 'governance/github-rate-budget-ledger.rs'
+      - '.github/workflows/github-rate-budget-rust.yml'
+  push:
+    branches: ['probe/public-rate-ledger-20261214']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ledger:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify public reference blob and execute Rust differential tests
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          git log -1 --format='RATE_LEDGER_HEAD_TREE %H %T'
+          test "$(git hash-object governance/github-rate-budget-ledger.rs)" = b86acf87a2f0040a68605f4ed83c543e7d9785fd
+          rustc --version
+          rustc --edition=2021 --test -D warnings governance/github-rate-budget-ledger.rs -o "$RUNNER_TEMP/rate-ledger-debug"
+          "$RUNNER_TEMP/rate-ledger-debug" --nocapture
+          rustc --edition=2021 --test -D warnings -C opt-level=3 -C overflow-checks=on governance/github-rate-budget-ledger.rs -o "$RUNNER_TEMP/rate-ledger-release"
+          "$RUNNER_TEMP/rate-ledger-release" --nocapture
+          test -z "$(git status --porcelain --untracked-files=all)"
