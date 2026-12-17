@@ -1,0 +1,9 @@
+# Shared engineering qualification — proposed organization adoption
+
+This organization proposes to adopt the [Foundation shared engineering qualification standard v1](https://github.com/atto-foundation/atto-foundation-docs/blob/policy/shared-engineering-qualification-v1/ENGINEERING_POLICY.md), pending independent review and merge of the canonical standard. After adoption, pin the reviewed canonical revision and record future updates through a PR; do not treat this moving draft link as authoritative enforcement.
+
+Language/compiler responsibility: keep normative semantics in atto-spec, shared executed case registries in atto-platform-conformance and parity testing in atto-compilers-parity-testing. Preserve AGENTS.md, CONTRIBUTING.md, Rust-first tooling, required independent reviews and ready-cycle/hold rules.
+
+For every scoped PR, document exact head/base/tested integration/tree, required case IDs, observed oracles, authenticated execution receipts and applicable proof assumptions. Batch 5–10 only when qualified; reconcile overlapping/conflicting PRs semantically, rerun tests and preserve repository-required checks, holds and approvals. Use authorized private CI carriers only with verified exact source trees and local least-privilege tokens. Reject skipped and zero-step runs, unexecuted cases, placeholders and unsupported performance claims. Use two-space indentation for new code subject to explicit format-tool constraints. Route POC defects to compiler conformance regressions. Never claim compiler parity without actual target execution.
+
+This document is a proposed policy pointer, not a deployed required check, rule change, or certification. Rollout requires canonical standard approval, a pinned revision, tested fail-closed evidence validation, authenticated receipts and effective repository ruleset audit.
