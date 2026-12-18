@@ -1,13 +1,13 @@
 //! Single-organization, dry-run-first, independently verified review-policy CLI.
 //! The JSON/API policy engine and its adversarial tests are in lib.rs.
+use atto_merge_review_policy::inventory::verify_manifest;
 use atto_merge_review_policy::{
     apply_planned_repo, audit_repo, parse_options, preflight_all, repositories, repository, usage,
     Api, Outcome, ORG,
 };
-use atto_merge_review_policy::inventory::verify_manifest;
 use serde_json::Value;
-use std::fs;
 use std::env;
+use std::fs;
 use std::path::{Component, Path};
 use std::process::{Command, Stdio};
 
@@ -24,7 +24,9 @@ fn valid_gh_bin(value: &str) -> bool {
         && path.file_name().and_then(|name| name.to_str()) == Some("gh")
         && !value.chars().any(char::is_control)
         && !value.split('/').any(|part| part == "." || part == "..")
-        && !path.components().any(|part| matches!(part, Component::ParentDir | Component::CurDir))
+        && !path
+            .components()
+            .any(|part| matches!(part, Component::ParentDir | Component::CurDir))
 }
 
 impl CliApi {
@@ -46,7 +48,12 @@ impl CliApi {
 }
 
 impl Api for CliApi {
-    fn request(&mut self, method: &str, endpoint: &str, body: Option<Value>) -> Result<Value, String> {
+    fn request(
+        &mut self,
+        method: &str,
+        endpoint: &str,
+        body: Option<Value>,
+    ) -> Result<Value, String> {
         // Second independent write hold: even a future caller bypassing the
         // command-line --apply guard cannot issue a protection PATCH through
         // the privileged GH API adapter until a separately reviewed release.
@@ -54,20 +61,29 @@ impl Api for CliApi {
             return Err("ABORTED WITHOUT WRITES: GitHub API adapter is read-only until effective named-reviewer enforcement is proven".into());
         }
         let mut cmd = Command::new(&self.gh_bin);
-        cmd.arg("api").arg("--hostname").arg("github.com")
-            .arg("--method").arg(method)
-            .arg("-H").arg("Accept: application/vnd.github+json")
-            .arg("-H").arg("X-GitHub-Api-Version: 2022-11-28")
+        cmd.arg("api")
+            .arg("--hostname")
+            .arg("github.com")
+            .arg("--method")
+            .arg(method)
+            .arg("-H")
+            .arg("Accept: application/vnd.github+json")
+            .arg("-H")
+            .arg("X-GitHub-Api-Version: 2022-11-28")
             .arg(endpoint)
             .env("GH_HOST", "github.com")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let response = cmd.output()
+        let response = cmd
+            .output()
             .map_err(|e| format!("GitHub CLI process failed: {e}"))?;
         if !response.status.success() {
             // Avoid exposing private API response bodies or credential-bearing stderr.
-            return Err(format!("gh api {method} request failed (status {}) on {endpoint}", response.status));
+            return Err(format!(
+                "gh api {method} request failed (status {}) on {endpoint}",
+                response.status
+            ));
         }
         serde_json::from_slice(&response.stdout)
             .map_err(|e| format!("invalid JSON returned for {endpoint}: {e}"))
@@ -106,15 +122,19 @@ fn run() -> Result<(), String> {
     // The expected count is an independent operator-supplied upper-level guard,
     // never inferred from the same incomplete API response.
     if opts.all && opts.expected_repos != Some(repos.len()) {
-        return Err(format!("ABORTED WITHOUT WRITES: discovered {} repos, but operator confirmed {:?}",
-            repos.len(), opts.expected_repos));
+        return Err(format!(
+            "ABORTED WITHOUT WRITES: discovered {} repos, but operator confirmed {:?}",
+            repos.len(),
+            opts.expected_repos
+        ));
     }
     if opts.apply && opts.all {
         // Cardinality alone cannot detect same-count substitutions. Require a
         // separately reviewed file enumerating every exact repo/default branch.
         // A missing, symlinked, malformed, or stale inventory is never a write.
-        let inventory_path = env::var("ATTO_APPROVED_REPO_INVENTORY")
-            .map_err(|_| "ABORTED WITHOUT WRITES: ATTO_APPROVED_REPO_INVENTORY is required for --all --apply")?;
+        let inventory_path = env::var("ATTO_APPROVED_REPO_INVENTORY").map_err(|_| {
+            "ABORTED WITHOUT WRITES: ATTO_APPROVED_REPO_INVENTORY is required for --all --apply"
+        })?;
         let inventory_path = Path::new(&inventory_path);
         if !inventory_path.is_absolute() {
             return Err("ABORTED WITHOUT WRITES: approved inventory path must be absolute".into());
@@ -122,19 +142,25 @@ fn run() -> Result<(), String> {
         let metadata = fs::symlink_metadata(inventory_path)
             .map_err(|_| "ABORTED WITHOUT WRITES: approved inventory file unavailable")?;
         if !metadata.file_type().is_file() {
-            return Err("ABORTED WITHOUT WRITES: approved inventory must be a regular, non-symlinked file".into());
+            return Err(
+                "ABORTED WITHOUT WRITES: approved inventory must be a regular, non-symlinked file"
+                    .into(),
+            );
         }
         let manifest = fs::read_to_string(inventory_path)
             .map_err(|_| "ABORTED WITHOUT WRITES: cannot read approved inventory file")?;
         verify_manifest(&manifest, &repos)
             .map_err(|reason| format!("ABORTED WITHOUT WRITES: {reason}"))?;
-        println!("APPROVED_INVENTORY_MATCH repos={} exact repository and branch identities", repos.len());
+        println!(
+            "APPROVED_INVENTORY_MATCH repos={} exact repository and branch identities",
+            repos.len()
+        );
     }
-    println!("org={ORG} mode={} accessible_nonarchived_repos={}", if opts.apply {
-        "APPLY"
-    } else {
-        "DRY_RUN"
-    }, repos.len());
+    println!(
+        "org={ORG} mode={} accessible_nonarchived_repos={}",
+        if opts.apply { "APPLY" } else { "DRY_RUN" },
+        repos.len()
+    );
     println!("CAUTION: numeric approval thresholds do not restrict reviewer identities; check CODEOWNERS or team policy separately.");
     // A bulk apply is an all-or-nothing *preflight*. No writes are allowed
     // until every repository is fully inspectable and policy-eligible.
@@ -150,15 +176,25 @@ fn run() -> Result<(), String> {
                 if fresh_inventory != repos {
                     return Err("ABORTED WITHOUT WRITES: repository list or default branches changed during preflight".into());
                 }
-                println!("PREFLIGHT_OK repos={} snapshots and inventory revalidated", plans.len());
+                println!(
+                    "PREFLIGHT_OK repos={} snapshots and inventory revalidated",
+                    plans.len()
+                );
                 Some(plans)
             }
             Err(reasons) => {
-                for reason in &reasons { eprintln!("PREFLIGHT_BLOCKED {reason}"); }
-                return Err(format!("ABORTED WITHOUT WRITES: {} repository preflight failures", reasons.len()));
+                for reason in &reasons {
+                    eprintln!("PREFLIGHT_BLOCKED {reason}");
+                }
+                return Err(format!(
+                    "ABORTED WITHOUT WRITES: {} repository preflight failures",
+                    reasons.len()
+                ));
             }
         }
-    } else { None };
+    } else {
+        None
+    };
     let mut compliant = 0usize;
     let mut proposed = 0usize;
     let mut changed = 0usize;
@@ -183,7 +219,10 @@ fn run() -> Result<(), String> {
         };
         let bulk_failure = matches!(&outcome, Outcome::Manual(_) | Outcome::Error(_));
         match outcome {
-            Outcome::Compliant => { compliant += 1; println!("COMPLIANT {name}:{branch} numeric_reviews=1"); }
+            Outcome::Compliant => {
+                compliant += 1;
+                println!("COMPLIANT {name}:{branch} numeric_reviews=1");
+            }
             Outcome::WouldChange(old) => {
                 proposed += 1;
                 println!("WOULD_CHANGE {name}:{branch} numeric_reviews={old}->1");
@@ -227,17 +266,25 @@ mod tests {
 
     #[test]
     fn api_adapter_rejects_patch_and_json_body_before_spawning_gh() {
-        let mut api = CliApi { gh_bin: "/nonexistent/gh".into() };
+        let mut api = CliApi {
+            gh_bin: "/nonexistent/gh".into(),
+        };
         for method in ["PATCH", "POST", "PUT", "DELETE"] {
-            let denied = api.request(method,
+            let denied = api.request(
+                method,
                 "repos/ores-truffle-oreslang/.github/branches/main/protection",
-                Some(json!({"required_approving_review_count":1})));
+                Some(json!({"required_approving_review_count":1})),
+            );
             assert!(denied.unwrap_err().contains("ABORTED WITHOUT WRITES"));
         }
-        let get_with_body = api.request("GET",
+        let get_with_body = api.request(
+            "GET",
             "repos/ores-truffle-oreslang/.github/branches/main/protection",
-            Some(json!({})));
-        assert!(get_with_body.unwrap_err().contains("ABORTED WITHOUT WRITES"));
+            Some(json!({})),
+        );
+        assert!(get_with_body
+            .unwrap_err()
+            .contains("ABORTED WITHOUT WRITES"));
     }
 
     #[test]
@@ -255,10 +302,19 @@ mod tests {
     #[test]
     fn bulk_apply_is_blocked_before_any_api_request() {
         let parsed = atto_merge_review_policy::parse_options(
-            ["--all", "--apply", "--confirm-org", "ores-truffle-oreslang",
-             "--expect-repos", "80", "--ack-numeric-only"]
-                .into_iter().map(str::to_owned),
-        ).unwrap();
+            [
+                "--all",
+                "--apply",
+                "--confirm-org",
+                "ores-truffle-oreslang",
+                "--expect-repos",
+                "80",
+                "--ack-numeric-only",
+            ]
+            .into_iter()
+            .map(str::to_owned),
+        )
+        .unwrap();
         assert!(parsed.apply);
         assert!(require_verified_named_reviewers_before_apply(parsed.apply).is_err());
     }
@@ -266,10 +322,18 @@ mod tests {
     #[test]
     fn explicit_numeric_only_ack_is_not_named_reviewer_enforcement() {
         let parsed = atto_merge_review_policy::parse_options(
-            ["--repo", ".github", "--apply", "--confirm-org", "ores-truffle-oreslang",
-             "--ack-numeric-only"]
-                .into_iter().map(str::to_owned),
-        ).unwrap();
+            [
+                "--repo",
+                ".github",
+                "--apply",
+                "--confirm-org",
+                "ores-truffle-oreslang",
+                "--ack-numeric-only",
+            ]
+            .into_iter()
+            .map(str::to_owned),
+        )
+        .unwrap();
         assert!(parsed.acknowledge_numeric_only);
         assert!(require_verified_named_reviewers_before_apply(parsed.apply).is_err());
     }
@@ -283,16 +347,29 @@ mod tests {
 
     #[test]
     fn rejects_path_lookup_and_shell_commands() {
-        for value in ["", "gh", "./gh", "../gh", "gh --version", "/bin/sh",
-                      "/usr/bin/gh\n--method PATCH", "/usr/bin/gh\0payload"] {
+        for value in [
+            "",
+            "gh",
+            "./gh",
+            "../gh",
+            "gh --version",
+            "/bin/sh",
+            "/usr/bin/gh\n--method PATCH",
+            "/usr/bin/gh\0payload",
+        ] {
             assert!(!valid_gh_bin(value), "accepted {value:?}");
         }
     }
 
     #[test]
     fn rejects_ambiguous_dot_components_and_bad_final_names() {
-        for value in ["/usr/./bin/gh", "/tmp/../usr/bin/gh", "/usr/bin/gh/../gh",
-                      "/usr/bin/gh?method=PATCH", "/usr/bin/gh "] {
+        for value in [
+            "/usr/./bin/gh",
+            "/tmp/../usr/bin/gh",
+            "/usr/bin/gh/../gh",
+            "/usr/bin/gh?method=PATCH",
+            "/usr/bin/gh ",
+        ] {
             assert!(!valid_gh_bin(value), "accepted {value:?}");
         }
     }

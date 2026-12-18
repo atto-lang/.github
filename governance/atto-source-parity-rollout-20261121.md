@@ -24,7 +24,7 @@ Canonical policy proposal: [`atto-lang/.github#56`](https://github.com/atto-lang
 | Realtime | [atto-source.realtime#10](https://github.com/atto-lang/atto-source.realtime/pull/10) |
 | Rust | [atto-source.rs#500](https://github.com/atto-lang/atto-source.rs/pull/500) |
 | Java | [atto-source.java#1727](https://github.com/atto-lang/atto-source.java/pull/1727) |
-| WASM | [atto-source.wasm#264](https://github.com/atto-lang/atto-source.wasm/pull/264) |
+| WASM | [atto-runtime.wasm#264](https://github.com/atto-lang/atto-runtime.wasm/pull/264) |
 | Atto-native | [atto-source.atto#16](https://github.com/atto-lang/atto-source.atto/pull/16) |
 | .NET | [atto-source.net#199](https://github.com/atto-lang/atto-source.net/pull/199) |
 

@@ -1,8 +1,8 @@
 // Negative and operational contract fixtures for the two-phase GitHub policy tool.
 // These are source tests, not proof that hosted Actions executed them.
 use atto_merge_review_policy::{
-    apply_planned_repo, audit_repo, count, encode_segment, expected_after,
-    parse_options, patch, preflight_all, valid_repo_name, Api, Outcome, RepoPlan, ORG,
+    apply_planned_repo, audit_repo, count, encode_segment, expected_after, parse_options, patch,
+    preflight_all, valid_repo_name, Api, Outcome, RepoPlan, ORG,
 };
 use serde_json::{json, Value};
 use std::collections::VecDeque;
@@ -14,11 +14,13 @@ struct Mock {
 }
 impl Mock {
     fn ok(mut self, method: &str, path: &str, value: Value) -> Self {
-        self.steps.push_back((method.into(), path.into(), Ok(value)));
+        self.steps
+            .push_back((method.into(), path.into(), Ok(value)));
         self
     }
     fn err(mut self, method: &str, path: &str) -> Self {
-        self.steps.push_back((method.into(), path.into(), Err("permission denied".into())));
+        self.steps
+            .push_back((method.into(), path.into(), Err("permission denied".into())));
         self
     }
     fn done(&self) {
@@ -26,8 +28,15 @@ impl Mock {
     }
 }
 impl Api for Mock {
-    fn request(&mut self, method: &str, endpoint: &str, body: Option<Value>) -> Result<Value, String> {
-        let (expected_method, expected_path, result) = self.steps.pop_front()
+    fn request(
+        &mut self,
+        method: &str,
+        endpoint: &str,
+        body: Option<Value>,
+    ) -> Result<Value, String> {
+        let (expected_method, expected_path, result) = self
+            .steps
+            .pop_front()
             .unwrap_or_else(|| panic!("unexpected {method} {endpoint}"));
         assert_eq!(method, expected_method);
         assert_eq!(endpoint, expected_path);
@@ -63,14 +72,22 @@ fn sample(n: u64) -> Value {
     })
 }
 fn base(repo: &str, n: u64) -> Mock {
-    Mock::default().ok("GET", &rpath(repo), json!([]))
+    Mock::default()
+        .ok("GET", &rpath(repo), json!([]))
         .ok("GET", &ppath(repo), sample(n))
 }
 fn plan(n: u64) -> RepoPlan {
-    RepoPlan { repo: "r".into(), branch: "main".into(), before: sample(n), count: n }
+    RepoPlan {
+        repo: "r".into(),
+        branch: "main".into(),
+        before: sample(n),
+        count: n,
+    }
 }
 fn ready_apply(n: u64) -> Mock {
-    base("r",n).ok("GET",&rpath("r"),json!([])).ok("GET",&ppath("r"),sample(n))
+    base("r", n)
+        .ok("GET", &rpath("r"), json!([]))
+        .ok("GET", &ppath("r"), sample(n))
 }
 
 #[test]
@@ -105,7 +122,14 @@ fn reject_wrong_confirmation() {
 
 #[test]
 fn reject_all_and_repo_combined() {
-    let args = ["--apply", "--all", "--repo", "r", "--confirm-org", "ores-truffle-oreslang"];
+    let args = [
+        "--apply",
+        "--all",
+        "--repo",
+        "r",
+        "--confirm-org",
+        "ores-truffle-oreslang",
+    ];
     assert!(parse_options(args.into_iter().map(String::from)).is_err());
 }
 
@@ -117,7 +141,14 @@ fn reject_duplicate_repo() {
 
 #[test]
 fn reject_duplicate_apply() {
-    let args = ["--apply", "--apply", "--repo", "r", "--confirm-org", "ores-truffle-oreslang"];
+    let args = [
+        "--apply",
+        "--apply",
+        "--repo",
+        "r",
+        "--confirm-org",
+        "ores-truffle-oreslang",
+    ];
     assert!(parse_options(args.into_iter().map(String::from)).is_err());
 }
 
@@ -129,7 +160,14 @@ fn reject_duplicate_all() {
 
 #[test]
 fn reject_duplicate_confirmation() {
-    let args = ["--apply", "--all", "--confirm-org", "ores-truffle-oreslang", "--confirm-org", "ores-truffle-oreslang"];
+    let args = [
+        "--apply",
+        "--all",
+        "--confirm-org",
+        "ores-truffle-oreslang",
+        "--confirm-org",
+        "ores-truffle-oreslang",
+    ];
     assert!(parse_options(args.into_iter().map(String::from)).is_err());
 }
 
@@ -206,19 +244,49 @@ fn accept_read_only_default() {
 
 #[test]
 fn accept_read_only_single_repo() {
-    let o = parse_options(["--repo", "oreslang-source.java"].into_iter().map(String::from)).unwrap();
+    let o = parse_options(
+        ["--repo", "oreslang-source.java"]
+            .into_iter()
+            .map(String::from),
+    )
+    .unwrap();
     assert!(!o.apply && !o.all && o.repo.as_deref() == Some("oreslang-source.java"));
 }
 
 #[test]
 fn accept_confirmed_one_repo_apply() {
-    let o = parse_options(["--repo", "r", "--apply", "--confirm-org", ORG, "--ack-numeric-only"].into_iter().map(String::from)).unwrap();
+    let o = parse_options(
+        [
+            "--repo",
+            "r",
+            "--apply",
+            "--confirm-org",
+            ORG,
+            "--ack-numeric-only",
+        ]
+        .into_iter()
+        .map(String::from),
+    )
+    .unwrap();
     assert!(o.apply && !o.all && o.repo.as_deref() == Some("r"));
 }
 
 #[test]
 fn accept_confirmed_full_org_apply() {
-    let o = parse_options(["--apply", "--all", "--confirm-org", ORG, "--expect-repos", "80", "--ack-numeric-only"].into_iter().map(String::from)).unwrap();
+    let o = parse_options(
+        [
+            "--apply",
+            "--all",
+            "--confirm-org",
+            ORG,
+            "--expect-repos",
+            "80",
+            "--ack-numeric-only",
+        ]
+        .into_iter()
+        .map(String::from),
+    )
+    .unwrap();
     assert!(o.apply && o.all && o.repo.is_none());
 }
 
@@ -264,17 +332,29 @@ fn encode_branch_unicode() {
 
 #[test]
 fn patch_zero_approval_to_one() {
-    let p = sample(0); assert_eq!(patch(&p), Some(json!({"required_approving_review_count":1})));
+    let p = sample(0);
+    assert_eq!(
+        patch(&p),
+        Some(json!({"required_approving_review_count":1}))
+    );
 }
 
 #[test]
 fn patch_two_approvals_to_one() {
-    let p = sample(2); assert_eq!(patch(&p), Some(json!({"required_approving_review_count":1})));
+    let p = sample(2);
+    assert_eq!(
+        patch(&p),
+        Some(json!({"required_approving_review_count":1}))
+    );
 }
 
 #[test]
 fn patch_six_approvals_to_one() {
-    let p = sample(6); assert_eq!(patch(&p), Some(json!({"required_approving_review_count":1})));
+    let p = sample(6);
+    assert_eq!(
+        patch(&p),
+        Some(json!({"required_approving_review_count":1}))
+    );
 }
 
 #[test]
@@ -294,159 +374,311 @@ fn do_not_patch_missing_review_block() {
 
 #[test]
 fn do_not_patch_codeowners_true() {
-    let mut p = sample(3); p["required_pull_request_reviews"]["require_code_owner_reviews"] = json!(true); assert!(patch(&p).is_none());
+    let mut p = sample(3);
+    p["required_pull_request_reviews"]["require_code_owner_reviews"] = json!(true);
+    assert!(patch(&p).is_none());
 }
 
 #[test]
 fn do_not_patch_codeowners_string() {
-    let mut p = sample(3); p["required_pull_request_reviews"]["require_code_owner_reviews"] = json!("false"); assert!(patch(&p).is_none());
+    let mut p = sample(3);
+    p["required_pull_request_reviews"]["require_code_owner_reviews"] = json!("false");
+    assert!(patch(&p).is_none());
 }
 
 #[test]
 fn do_not_patch_codeowners_absent() {
-    let mut p = sample(3); p["required_pull_request_reviews"].as_object_mut().unwrap().remove("require_code_owner_reviews"); assert!(patch(&p).is_none());
+    let mut p = sample(3);
+    p["required_pull_request_reviews"]
+        .as_object_mut()
+        .unwrap()
+        .remove("require_code_owner_reviews");
+    assert!(patch(&p).is_none());
 }
 
 #[test]
 fn do_not_patch_bypass_users() {
-    let mut p = sample(3); p["required_pull_request_reviews"]["bypass_pull_request_allowances"]["users"] = json!(["u"]); assert!(patch(&p).is_none());
+    let mut p = sample(3);
+    p["required_pull_request_reviews"]["bypass_pull_request_allowances"]["users"] = json!(["u"]);
+    assert!(patch(&p).is_none());
 }
 
 #[test]
 fn do_not_patch_bypass_teams() {
-    let mut p = sample(3); p["required_pull_request_reviews"]["bypass_pull_request_allowances"]["teams"] = json!(["t"]); assert!(patch(&p).is_none());
+    let mut p = sample(3);
+    p["required_pull_request_reviews"]["bypass_pull_request_allowances"]["teams"] = json!(["t"]);
+    assert!(patch(&p).is_none());
 }
 
 #[test]
 fn do_not_patch_bypass_apps() {
-    let mut p = sample(3); p["required_pull_request_reviews"]["bypass_pull_request_allowances"]["apps"] = json!(["a"]); assert!(patch(&p).is_none());
+    let mut p = sample(3);
+    p["required_pull_request_reviews"]["bypass_pull_request_allowances"]["apps"] = json!(["a"]);
+    assert!(patch(&p).is_none());
 }
 
 #[test]
 fn do_not_patch_malformed_bypass() {
-    let mut p = sample(3); p["required_pull_request_reviews"]["bypass_pull_request_allowances"] = json!("invalid"); assert!(patch(&p).is_none());
+    let mut p = sample(3);
+    p["required_pull_request_reviews"]["bypass_pull_request_allowances"] = json!("invalid");
+    assert!(patch(&p).is_none());
 }
 
 #[test]
 fn do_not_patch_malformed_review_boolean() {
-    let mut p = sample(3); p["required_pull_request_reviews"]["dismiss_stale_reviews"] = json!("true"); assert!(patch(&p).is_none());
+    let mut p = sample(3);
+    p["required_pull_request_reviews"]["dismiss_stale_reviews"] = json!("true");
+    assert!(patch(&p).is_none());
 }
 
 #[test]
 fn do_not_patch_malformed_last_push() {
-    let mut p = sample(3); p["required_pull_request_reviews"]["require_last_push_approval"] = json!(1); assert!(patch(&p).is_none());
+    let mut p = sample(3);
+    p["required_pull_request_reviews"]["require_last_push_approval"] = json!(1);
+    assert!(patch(&p).is_none());
 }
 
 #[test]
 fn only_change_review_count_snapshot() {
-    let p = sample(3); let after = expected_after(p.clone()).unwrap(); assert_eq!(count(&after),Some(1)); assert_eq!(after["required_status_checks"],p["required_status_checks"]); assert_eq!(after["enforce_admins"],p["enforce_admins"]);
+    let p = sample(3);
+    let after = expected_after(p.clone()).unwrap();
+    assert_eq!(count(&after), Some(1));
+    assert_eq!(after["required_status_checks"], p["required_status_checks"]);
+    assert_eq!(after["enforce_admins"], p["enforce_admins"]);
 }
 
 #[test]
 fn preflight_rejects_empty_inventory() {
-    let mut api = Mock::default(); assert!(preflight_all(&mut api, &[]).is_err()); assert!(api.writes.is_empty());
+    let mut api = Mock::default();
+    assert!(preflight_all(&mut api, &[]).is_err());
+    assert!(api.writes.is_empty());
 }
 
 #[test]
 fn preflight_accepts_one_repository() {
-    let mut api=base("r",3); let plans=preflight_all(&mut api,&[("r".into(),"main".into())]).unwrap(); assert_eq!(plans.len(),1); assert_eq!(plans[0].count,3); assert_eq!(plans[0].before,sample(3)); api.done();
+    let mut api = base("r", 3);
+    let plans = preflight_all(&mut api, &[("r".into(), "main".into())]).unwrap();
+    assert_eq!(plans.len(), 1);
+    assert_eq!(plans[0].count, 3);
+    assert_eq!(plans[0].before, sample(3));
+    api.done();
 }
 
 #[test]
 fn preflight_accepts_compliant_repository() {
-    let mut api=base("r",1); let plans=preflight_all(&mut api,&[("r".into(),"main".into())]).unwrap(); assert_eq!(plans[0].count,1); api.done();
+    let mut api = base("r", 1);
+    let plans = preflight_all(&mut api, &[("r".into(), "main".into())]).unwrap();
+    assert_eq!(plans[0].count, 1);
+    api.done();
 }
 
 #[test]
 fn preflight_handles_two_repositories() {
-    let mut api=base("r",3).ok("GET",&rpath("s"),json!([])).ok("GET",&ppath("s"),sample(2)); let plans=preflight_all(&mut api,&[("r".into(),"main".into()),("s".into(),"main".into())]).unwrap(); assert_eq!(plans.len(),2); assert!(api.writes.is_empty()); api.done();
+    let mut api = base("r", 3)
+        .ok("GET", &rpath("s"), json!([]))
+        .ok("GET", &ppath("s"), sample(2));
+    let plans = preflight_all(
+        &mut api,
+        &[("r".into(), "main".into()), ("s".into(), "main".into())],
+    )
+    .unwrap();
+    assert_eq!(plans.len(), 2);
+    assert!(api.writes.is_empty());
+    api.done();
 }
 
 #[test]
 fn preflight_rejects_duplicate_repositories() {
-    let mut api=base("r",3); let e=preflight_all(&mut api,&[("r".into(),"main".into()),("r".into(),"main".into())]).unwrap_err(); assert!(e.iter().any(|x|x.contains("duplicate"))); assert!(api.writes.is_empty()); api.done();
+    let mut api = base("r", 3);
+    let e = preflight_all(
+        &mut api,
+        &[("r".into(), "main".into()), ("r".into(), "main".into())],
+    )
+    .unwrap_err();
+    assert!(e.iter().any(|x| x.contains("duplicate")));
+    assert!(api.writes.is_empty());
+    api.done();
 }
 
 #[test]
 fn preflight_rejects_empty_branch() {
-    let mut api=Mock::default(); assert!(preflight_all(&mut api,&[("r".into(),"".into())]).is_err()); api.done();
+    let mut api = Mock::default();
+    assert!(preflight_all(&mut api, &[("r".into(), "".into())]).is_err());
+    api.done();
 }
 
 #[test]
 fn preflight_rejects_unsafe_repo() {
-    let mut api=Mock::default(); assert!(preflight_all(&mut api,&[("../x".into(),"main".into())]).is_err()); api.done();
+    let mut api = Mock::default();
+    assert!(preflight_all(&mut api, &[("../x".into(), "main".into())]).is_err());
+    api.done();
 }
 
 #[test]
 fn preflight_rejects_active_ruleset() {
-    let mut api=Mock::default().ok("GET",&rpath("r"),json!([{"id":7,"enforcement":"active"}])); assert!(preflight_all(&mut api,&[("r".into(),"main".into())]).is_err()); assert!(api.writes.is_empty()); api.done();
+    let mut api = Mock::default().ok("GET", &rpath("r"), json!([{"id":7,"enforcement":"active"}]));
+    assert!(preflight_all(&mut api, &[("r".into(), "main".into())]).is_err());
+    assert!(api.writes.is_empty());
+    api.done();
 }
 
 #[test]
 fn preflight_rejects_ruleset_permission_error() {
-    let mut api=Mock::default().err("GET",&rpath("r")); assert!(preflight_all(&mut api,&[("r".into(),"main".into())]).is_err()); api.done();
+    let mut api = Mock::default().err("GET", &rpath("r"));
+    assert!(preflight_all(&mut api, &[("r".into(), "main".into())]).is_err());
+    api.done();
 }
 
 #[test]
 fn preflight_rejects_protection_permission_error() {
-    let mut api=Mock::default().ok("GET",&rpath("r"),json!([])).err("GET",&ppath("r")); assert!(preflight_all(&mut api,&[("r".into(),"main".into())]).is_err()); api.done();
+    let mut api = Mock::default()
+        .ok("GET", &rpath("r"), json!([]))
+        .err("GET", &ppath("r"));
+    assert!(preflight_all(&mut api, &[("r".into(), "main".into())]).is_err());
+    api.done();
 }
 
 #[test]
 fn preflight_reports_all_failed_repositories() {
-    let mut api=Mock::default().err("GET",&rpath("r")).err("GET",&rpath("s")); let err=preflight_all(&mut api,&[("r".into(),"main".into()),("s".into(),"main".into())]).unwrap_err(); assert_eq!(err.len(),2); assert!(api.writes.is_empty()); api.done();
+    let mut api = Mock::default()
+        .err("GET", &rpath("r"))
+        .err("GET", &rpath("s"));
+    let err = preflight_all(
+        &mut api,
+        &[("r".into(), "main".into()), ("s".into(), "main".into())],
+    )
+    .unwrap_err();
+    assert_eq!(err.len(), 2);
+    assert!(api.writes.is_empty());
+    api.done();
 }
 
 #[test]
 fn apply_plan_rejects_stale_approval_count() {
-    let mut api=Mock::default().ok("GET",&rpath("r"),json!([])).ok("GET",&ppath("r"),sample(4)); let outcome=apply_planned_repo(&mut api,&plan(3)); assert!(matches!(outcome,Outcome::Manual(_))); assert!(api.writes.is_empty()); api.done();
+    let mut api =
+        Mock::default()
+            .ok("GET", &rpath("r"), json!([]))
+            .ok("GET", &ppath("r"), sample(4));
+    let outcome = apply_planned_repo(&mut api, &plan(3));
+    assert!(matches!(outcome, Outcome::Manual(_)));
+    assert!(api.writes.is_empty());
+    api.done();
 }
 
 #[test]
 fn apply_plan_rejects_stale_status_checks() {
-    let mut altered=sample(3); altered["required_status_checks"]["contexts"]=json!(["ci"]); let mut api=Mock::default().ok("GET",&rpath("r"),json!([])).ok("GET",&ppath("r"),altered); assert!(matches!(apply_planned_repo(&mut api,&plan(3)),Outcome::Manual(_))); assert!(api.writes.is_empty()); api.done();
+    let mut altered = sample(3);
+    altered["required_status_checks"]["contexts"] = json!(["ci"]);
+    let mut api = Mock::default()
+        .ok("GET", &rpath("r"), json!([]))
+        .ok("GET", &ppath("r"), altered);
+    assert!(matches!(
+        apply_planned_repo(&mut api, &plan(3)),
+        Outcome::Manual(_)
+    ));
+    assert!(api.writes.is_empty());
+    api.done();
 }
 
 #[test]
 fn apply_plan_rejects_new_ruleset() {
-    let mut api=Mock::default().ok("GET",&rpath("r"),json!([{"id":9,"enforcement":"active"}])); assert!(matches!(apply_planned_repo(&mut api,&plan(3)),Outcome::Manual(_))); assert!(api.writes.is_empty()); api.done();
+    let mut api = Mock::default().ok("GET", &rpath("r"), json!([{"id":9,"enforcement":"active"}]));
+    assert!(matches!(
+        apply_planned_repo(&mut api, &plan(3)),
+        Outcome::Manual(_)
+    ));
+    assert!(api.writes.is_empty());
+    api.done();
 }
 
 #[test]
 fn apply_plan_rejects_midflight_drift() {
-    let mut api=base("r",3).ok("GET",&rpath("r"),json!([])).ok("GET",&ppath("r"),sample(4)); assert!(matches!(apply_planned_repo(&mut api,&plan(3)),Outcome::Manual(_))); assert!(api.writes.is_empty()); api.done();
+    let mut api = base("r", 3)
+        .ok("GET", &rpath("r"), json!([]))
+        .ok("GET", &ppath("r"), sample(4));
+    assert!(matches!(
+        apply_planned_repo(&mut api, &plan(3)),
+        Outcome::Manual(_)
+    ));
+    assert!(api.writes.is_empty());
+    api.done();
 }
 
 #[test]
 fn apply_plan_writes_only_count() {
-    let mut api=ready_apply(3).ok("PATCH",&writepath("r"),json!({})).ok("GET",&ppath("r"),expected_after(sample(3)).unwrap()).ok("GET",&rpath("r"),json!([])); assert_eq!(apply_planned_repo(&mut api,&plan(3)),Outcome::Changed(3)); assert_eq!(api.writes,vec![json!({"required_approving_review_count":1})]); api.done();
+    let mut api = ready_apply(3)
+        .ok("PATCH", &writepath("r"), json!({}))
+        .ok("GET", &ppath("r"), expected_after(sample(3)).unwrap())
+        .ok("GET", &rpath("r"), json!([]));
+    assert_eq!(apply_planned_repo(&mut api, &plan(3)), Outcome::Changed(3));
+    assert_eq!(
+        api.writes,
+        vec![json!({"required_approving_review_count":1})]
+    );
+    api.done();
 }
 
 #[test]
 fn apply_plan_rejects_patch_error() {
-    let mut api=ready_apply(3).err("PATCH",&writepath("r")); assert!(matches!(apply_planned_repo(&mut api,&plan(3)),Outcome::Error(_))); assert_eq!(api.writes.len(),1); api.done();
+    let mut api = ready_apply(3).err("PATCH", &writepath("r"));
+    assert!(matches!(
+        apply_planned_repo(&mut api, &plan(3)),
+        Outcome::Error(_)
+    ));
+    assert_eq!(api.writes.len(), 1);
+    api.done();
 }
 
 #[test]
 fn apply_plan_rejects_modified_readback() {
-    let mut after=expected_after(sample(3)).unwrap(); after["required_status_checks"]["strict"]=json!(false); let mut api=ready_apply(3).ok("PATCH",&writepath("r"),json!({})).ok("GET",&ppath("r"),after); assert!(matches!(apply_planned_repo(&mut api,&plan(3)),Outcome::Error(_))); api.done();
+    let mut after = expected_after(sample(3)).unwrap();
+    after["required_status_checks"]["strict"] = json!(false);
+    let mut api =
+        ready_apply(3)
+            .ok("PATCH", &writepath("r"), json!({}))
+            .ok("GET", &ppath("r"), after);
+    assert!(matches!(
+        apply_planned_repo(&mut api, &plan(3)),
+        Outcome::Error(_)
+    ));
+    api.done();
 }
 
 #[test]
 fn apply_plan_rejects_ruleset_after_write() {
-    let mut api=ready_apply(3).ok("PATCH",&writepath("r"),json!({})).ok("GET",&ppath("r"),expected_after(sample(3)).unwrap()).ok("GET",&rpath("r"),json!([{"id":77,"enforcement":"active"}])); assert!(matches!(apply_planned_repo(&mut api,&plan(3)),Outcome::Error(_))); api.done();
+    let mut api = ready_apply(3)
+        .ok("PATCH", &writepath("r"), json!({}))
+        .ok("GET", &ppath("r"), expected_after(sample(3)).unwrap())
+        .ok(
+            "GET",
+            &rpath("r"),
+            json!([{"id":77,"enforcement":"active"}]),
+        );
+    assert!(matches!(
+        apply_planned_repo(&mut api, &plan(3)),
+        Outcome::Error(_)
+    ));
+    api.done();
 }
 
 #[test]
 fn apply_plan_noop_when_already_compliant() {
-    let mut api=base("r",1); assert_eq!(apply_planned_repo(&mut api,&plan(1)),Outcome::Compliant); assert!(api.writes.is_empty()); api.done();
+    let mut api = base("r", 1);
+    assert_eq!(apply_planned_repo(&mut api, &plan(1)), Outcome::Compliant);
+    assert!(api.writes.is_empty());
+    api.done();
 }
 
 #[test]
 fn single_repo_dry_run_never_writes() {
-    let mut api=base("r",3); assert_eq!(audit_repo(&mut api,"r","main",false),Outcome::WouldChange(3)); assert!(api.writes.is_empty()); api.done();
+    let mut api = base("r", 3);
+    assert_eq!(
+        audit_repo(&mut api, "r", "main", false),
+        Outcome::WouldChange(3)
+    );
+    assert!(api.writes.is_empty());
+    api.done();
 }
-
 
 /// This is only a proposed review-ownership fixture. GitHub will not enforce it
 /// until an administrator enables required code-owner review on the base branch.
