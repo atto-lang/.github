@@ -883,7 +883,7 @@
     },
     {
       "repo_id": 1448701355,
-      "full_name": "atto-lang/atto-source.wasm",
+      "full_name": "atto-lang/atto-runtime.wasm",
       "visibility": "private",
       "archived": false,
       "default_branch": "main",

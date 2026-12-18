@@ -4,6 +4,7 @@
 pub mod inventory;
 pub mod ci_evidence;
 pub mod review_evidence;
+pub mod size_tier;
 pub mod named_owner_preflight;
 pub mod named_owner_collector;
 

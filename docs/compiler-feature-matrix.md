@@ -17,7 +17,7 @@
 | **G** | Security-critical goal requiring adversarial execution evidence before any guarantee. |
 | **—** | Outside this backend's intended supported profile. |
 
-**Critical naming distinction:** `atto-source.rs` implements a Rust-authored compiler that emits Wasm and can itself be built for wasm32; `atto-source.wasm` owns a separate Wasm integration, binary-admission and worker execution path. Do **not** count them as two independently proven, general-purpose source compilers.
+**Critical naming distinction:** `atto-source.rs` implements a Rust-authored compiler that emits Wasm and can itself be built for wasm32; `atto-runtime.wasm` owns a separate Wasm integration, binary-admission and worker execution path. Do **not** count them as two independently proven, general-purpose source compilers.
 
 ## Strategy extension (December 12, 2026)
 
@@ -36,7 +36,7 @@ The three additional repository roles below are architecture targets only. Their
 | Backend | Implemented / evidenced narrow slice | Not established | Representative sources |
 | --- | --- | --- | --- |
 | **`atto-source.llvm`** | Bounded native Atto AOT, FFI and compact Offset32/Ref32 actor storage; separate process-worker prototype | Not general in-process hostile actor crash containment; pthread SIGSEGV may terminate process; hard RT unproved | [1](https://github.com/atto-lang/atto-source.llvm/pull/21), [2](https://github.com/atto-lang/atto-source.llvm/pull/12), [3](https://github.com/atto-lang/atto-source.llvm/pull/47) |
-| **`atto-source.wasm`** | Binary validation, typed ABI checking, Node Worker protocols, host ActorRef/ActorGroup registry | Host/runtime evidence is not a second independent full source compiler or portable guest ActorGroup implementation | [1](https://github.com/atto-lang/atto-source.wasm/pull/8), [2](https://github.com/atto-lang/atto-source.wasm/pull/21), [3](https://github.com/atto-lang/atto-source.wasm/pull/35) |
+| **`atto-runtime.wasm`** | Binary validation, typed ABI checking, Node Worker protocols, host ActorRef/ActorGroup registry | Host/runtime evidence is not a second independent full source compiler or portable guest ActorGroup implementation | [1](https://github.com/atto-lang/atto-runtime.wasm/pull/8), [2](https://github.com/atto-lang/atto-runtime.wasm/pull/21), [3](https://github.com/atto-lang/atto-runtime.wasm/pull/35) |
 | **`atto-source.rs`** | Rust-authored source-to-Wasm compiler, executed bounded browser guests and actor-owned JSPI suspending receive subset | Not full language parity, general native scheduler or independently bounded actor stacks; release/receipt gates remain | [1](https://github.com/atto-lang/atto-source.rs/pull/52), [2](https://github.com/atto-lang/atto-source.rs/pull/384), [3](https://github.com/atto-lang/atto-source.rs/pull/23) |
 | **`atto-source.java`** | Restricted JVM and Graal Native Image guest compilation, arena Ref32 and checked structural/async subsets | No proved arbitrary untrusted guest isolation, full portability, host zero-GC or certified RT | [1](https://github.com/atto-lang/atto-source.java/pull/29), [2](https://github.com/atto-lang/atto-source.java/pull/30), [3](https://github.com/atto-lang/atto-source.java/pull/38) |
 | **`atto-source.net`** | Direct native Atto-to-CIL signed-i64 compiler and real CoreCLR/NativeAOT exit-42 guest; exact-head private carrier receipt | Wasmtime-backed hostile guest path remains experimental and deny-by-default, especially under Windows CET; no actor frontend | [1](https://github.com/atto-lang/atto-source.net/pull/9), [2](https://github.com/ores-truffle-oreslang/oreslang-source.net/pull/563) |
@@ -54,7 +54,7 @@ The three additional repository roles below are architecture targets only. Their
 | Compiler | Native AOT | Wasm output | Wasm admission / host | JS output | JIT | AOT/JIT instrumentation | Hot loading | Browser | Node/Bun | JVM | .NET |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **`atto-source.llvm`** | P | S | — | — | S | P | S | H | H | — | — |
-| **`atto-source.wasm`** | — | C (LLVM bridge) | P | — | H | S | S | P | P | — | — |
+| **`atto-runtime.wasm`** | — | C (LLVM bridge) | P | — | H | S | S | P | P | — | — |
 | **`atto-source.rs`** | — | P | H | — | H | S | S | P | P | — | — |
 | **`atto-source.java`** | P (Graal) | — | — | — | H (JVM only) | P | S | — | — | P | — |
 | **`atto-source.net`** | P (NativeAOT) | — | P (Wasmtime goal) | — | H (CoreCLR only) | P | S | — | — | — | P |
@@ -68,14 +68,14 @@ The three additional repository roles below are architecture targets only. Their
 | **`atto-source.rust`** | P | — | — | — | S | S | S | — | — | — | — |
 | **`atto-source.mini`** | P | — | — | — | — | C | — | — | — | — | — |
 
-Wasm *emission* and Wasm *admission/hosting* are distinct responsibilities: `atto-source.rs` is the Rust-written source-to-Wasm compiler; `atto-source.wasm` is an execution/integration host with a constrained LLVM bridge. Node/Bun are intended platform categories; Bun compatibility is not certified here. Graal Native Image and .NET NativeAOT have no production JIT inside the resulting AOT binary; their JVM/CoreCLR developer hosts may JIT. All dynamic instrumentation/hot-loading cells are targets, not evidence of arbitrary executable patching.
+Wasm *emission* and Wasm *admission/hosting* are distinct responsibilities: `atto-source.rs` is the Rust-written source-to-Wasm compiler; `atto-runtime.wasm` is an execution/integration host with a constrained LLVM bridge. Node/Bun are intended platform categories; Bun compatibility is not certified here. Graal Native Image and .NET NativeAOT have no production JIT inside the resulting AOT binary; their JVM/CoreCLR developer hosts may JIT. All dynamic instrumentation/hot-loading cells are targets, not evidence of arbitrary executable patching.
 
 ## 2. Security, sandboxing and tenant isolation
 
 | Compiler | Custom TenantVM | Graal isolates | Wasm guest isolation | Deno flags | Socket ACLs | Deny forbidden I/O | Tenant quotas | Memory sandbox | Actor fault containment |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **`atto-source.llvm`** | P | — | S | P | P | P | P | G | G |
-| **`atto-source.wasm`** | H | — | P | P | H | P | P | H | S |
+| **`atto-runtime.wasm`** | H | — | P | P | H | P | P | H | S |
 | **`atto-source.rs`** | H | — | H | P | H | H | S | H | H |
 | **`atto-source.java`** | H | P | — | P | P | P | P | G | G |
 | **`atto-source.net`** | H | — | P (not production) | P | P | P | P | G | G |
@@ -104,7 +104,7 @@ Wasm *emission* and Wasm *admission/hosting* are distinct responsibilities: `att
 | Compiler | Actor heaps | 32-bit offsets | Zero guest GC | Minimal guest GC | Actor stacks | Deterministic reclamation | Scheduler | Supervisors | ActorRegistry | ActorGroups | Actor graphs |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **`atto-source.llvm`** | P | P | P | — | P | P | P | P | P | P | P |
-| **`atto-source.wasm`** | P | P | P | — | S/H (JSPI frames) | P | P | P | P | P | S |
+| **`atto-runtime.wasm`** | P | P | P | — | S/H (JSPI frames) | P | P | P | P | P | S |
 | **`atto-source.rs`** | H | H | H | — | H | H | H | H | H | H | H |
 | **`atto-source.java`** | P | P | — | P | P | S | P | P | P | P | P |
 | **`atto-source.net`** | P | P | — | P | P | S | P | P | P | P | P |
@@ -122,7 +122,7 @@ Wasm *emission* and Wasm *admission/hosting* are distinct responsibilities: `att
 
 **Actor-heap/stack caveats:** a four-byte Offset32 reference is not a generational capability: issuer, heap identity and reuse epochs are separate checks (see [LLVM #21](https://github.com/atto-lang/atto-source.llvm/pull/21) and [#42](https://github.com/atto-lang/atto-source.llvm/pull/42)). Zero guest-GC means actor-owned guest allocations avoid tracing collection; it does not mean no host JVM/CLR/V8 GC. JSPI uses host-managed continuations, not independently proven actor-owned guarded native stacks.
 
-**Not yet compiled cross-backend behavior:** ActorRegistry typed envelope and admission receipts ([spec draft #113](https://github.com/atto-lang/atto-spec/pull/113)), capability-scoped graph self-organization/atomic child creation and telemetry sidecars ([spec draft #112](https://github.com/atto-lang/atto-spec/pull/112)), and shared/isolated/TenantVM carrier-pool separation ([spec draft #49](https://github.com/atto-lang/atto-spec/pull/49)). The [Wasm ActorGroups host work #21](https://github.com/atto-lang/atto-source.wasm/pull/21) is not evidence of compiled actor graphs on every backend. Desired tenant-scoped Workers hosting multiple actors should not be conflated with current per-actor Workers in browser tests.
+**Not yet compiled cross-backend behavior:** ActorRegistry typed envelope and admission receipts ([spec draft #113](https://github.com/atto-lang/atto-spec/pull/113)), capability-scoped graph self-organization/atomic child creation and telemetry sidecars ([spec draft #112](https://github.com/atto-lang/atto-spec/pull/112)), and shared/isolated/TenantVM carrier-pool separation ([spec draft #49](https://github.com/atto-lang/atto-spec/pull/49)). The [Wasm ActorGroups host work #21](https://github.com/atto-lang/atto-runtime.wasm/pull/21) is not evidence of compiled actor graphs on every backend. Desired tenant-scoped Workers hosting multiple actors should not be conflated with current per-actor Workers in browser tests.
 
 **Independent logical stack per receive and child task — design contract, not completed parity:** each actor `receive` invocation must get a separate compiler/runtime-owned logical stack or continuation frame; each spawned child task requires its own lifetime, cancellation, budget and stack identity, even when work shares a carrier OS thread. Controlled concurrent receives may not expose sealed actor state or active mutable borrows across critical boundaries. [Sealed actor-state and critical-read/write proposals](https://github.com/atto-lang/atto-spec/pull/29) remain evidence-gated and must be checked by Atto's frontend; host Java/.NET alone does not provide Rust-style borrow checking.
 
@@ -133,7 +133,7 @@ Wasm *emission* and Wasm *admission/hosting* are distinct responsibilities: `att
 | Compiler | Ownership / borrowing | Sealed actor state | Panic / raise / throw | Cooperative preemption | Soft real-time | Hard real-time | Embedded | FPGA / ASIC | Self-hosting | Conformance |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **`atto-source.llvm`** | P | P | P | P | P | P (bounded target) | P | — | — | P |
-| **`atto-source.wasm`** | P | P | P | P | C (best effort) | — | C | — | — | P |
+| **`atto-runtime.wasm`** | P | P | P | P | C (best effort) | — | C | — | — | P |
 | **`atto-source.rs`** | P | P | P | S | C (best effort) | — | — | — | — | P |
 | **`atto-source.java`** | P | P | P | P | P (goal) | — | — | — | — | P |
 | **`atto-source.net`** | P | P | P | P | P (goal) | — | S | — | — | P |
@@ -161,7 +161,7 @@ Wasm *emission* and Wasm *admission/hosting* are distinct responsibilities: `att
 | Backend | Main responsibility | Runtime / isolation approach | Memory model |
 | --- | --- | --- | --- |
 | [`atto-source.llvm`](https://github.com/atto-lang/atto-source.llvm) | Main high-performance native compiler | Custom TenantVM target (not yet hostile-native-sandbox certified); runtime-owned capabilities | Zero-GC actor arenas, checked 32-bit offsets and bounded private stacks |
-| [`atto-source.wasm`](https://github.com/atto-lang/atto-source.wasm) | Wasm guest backend, binary admission and worker host | Wasm validation/linear-memory isolation; workers for scheduling | Bounded guest linear memory and actor frames |
+| [`atto-runtime.wasm`](https://github.com/atto-lang/atto-runtime.wasm) | Wasm guest backend, binary admission and worker host | Wasm validation/linear-memory isolation; workers for scheduling | Bounded guest linear memory and actor frames |
 | [`atto-source.rs`](https://github.com/atto-lang/atto-source.rs) | Rust-authored compiler producing guest Wasm; browser/Node compiler | Delegates guest isolation to Wasm execution host | Compiler memory managed by Rust/host; emitted guest memory via Wasm |
 | [`atto-source.java`](https://github.com/atto-lang/atto-source.java) | JVM/Graal compiler and Graal Native Image | Graal isolate mechanisms plus controlled host entrypoints | Arena-backed actor heaps with 32-bit offsets; minimize guest-data GC |
 | [`atto-source.net`](https://github.com/atto-lang/atto-source.net) | .NET CIL and NativeAOT, Windows/Linux | Planned Wasmtime guest stores (production admission denied); managed host capability broker | Arena-backed actor heaps with bounded guest lifetimes; minimize guest-data GC |

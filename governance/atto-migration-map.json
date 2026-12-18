@@ -389,8 +389,8 @@
     },
     {
       "legacy_repo": "oreslang-source.wasm",
-      "atto_counterpart": "atto-source.wasm",
-      "link": "https://github.com/atto-lang/atto-source.wasm",
+      "atto_counterpart": "atto-runtime.wasm",
+      "link": "https://github.com/atto-lang/atto-runtime.wasm",
       "status": "counterpart-name-verified"
     },
     {
