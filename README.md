@@ -5,6 +5,8 @@ Canonical atto-lang organization repository for the org profile, default communi
 
 ## Canonical naming and documentation migration
 
+Migration rollout: [50-organization Python-to-Rust PR inventory and CI status](docs/RUST_MIGRATION_ROLLOUT_2026-10-21.md).
+
 [AttoLang](https://github.com/atto-lang) (formerly Oreslang / ores-lang) is the sole canonical project name. Use `atto` for the developer CLI ([atto-cli](https://github.com/atto-lang/atto-cli)), `attoc` for the compiler CLI (see the selected backend), and `.atto` for new source; legacy names are historical or explicit compatibility identifiers only; configure repository remotes as `https://github.com/atto-lang/.github.git` and refer to `.atto` in new examples. [atto-spec](https://github.com/atto-lang/atto-spec) owns normative grammar, ownership, lifetime, effects and actor contracts; [atto-platform-conformance](https://github.com/atto-lang/atto-platform-conformance) tracks executed verification. Distinguish design proposals from tested compiler support and do not advertise zero-step CI as guest conformance.
 
 ## Repository ownership and contribution routing
@@ -51,3 +53,10 @@ Migration rollout: [50-organization Python-to-Rust PR inventory and CI status](d
 ## AOT and zero-GC language design
 
 **New compiler/runtime feature reviews must follow [the controlled-dynamism policy](docs/AOT_ZERO_GC_DYNAMISM_POLICY.md)** and [agent directives](AGENTS.md). Full *guest* AOT is not the same as an AOT host runtime; guest zero tracing-GC is not the same as whole-process zero-GC. Reject uncontrolled dynamic code generation in sealed AOT while preserving statically generated proxies, virtual dispatch and ownership-safe actors.
+
+## Repository boundaries and AttoLang migration (2026-11-08)
+This private `.github` repository governs the **legacy `ores-truffle-oreslang` organization**: Rust-only first-party tooling, review/security policy, CI evidence and repo-by-repo migration coordination. It is **not** an AttoLang compiler or an AttoCo hosting product. The public language is **AttoLang**; existing `oreslang-*` names, `.ores` compatibility and package/CLI identities must not be broken by documentation-only branding changes.
+
+See [all 80 repository responsibilities and migration checklist](docs/repository-ownership-and-migration.md), [migration draft #25](https://github.com/ores-truffle-oreslang/.github/pull/25), and [coordination issue #26](https://github.com/ores-truffle-oreslang/.github/issues/26). **Current plan: 74 first-stage transfers to `atto-lang`, six temporary holds, zero direct transfers to `atto-co`; no transfer is authorized by these docs.** `atto-lang` owns language/compiler/tooling/ecosystem source; `atto-co` owns separately governed hosted commercial infrastructure. Existing similarly named `atto-*` repos are not presumed to be transferred Git identities.
+
+Do not transfer/mirror private sources or change branch policies without named owner, independent security review, target access/protection equivalence and per-repo exact-SHA/tree receipts. Actions jobs with zero executed steps are `NOT_EXECUTED`, not evidence. Preserve GitHub Pages, PRs, releases, secrets, apps, package references and remote redirects explicitly at cutover.
