@@ -3,6 +3,10 @@
 # .github
 Canonical atto-lang organization repository for the org profile, default community health files, and shared GitHub configuration.
 
+See [the canonical Rust-only tooling policy](docs/RUST_ONLY_POLICY.md) for scope, migration requirements, and CI enforcement.
+
+For zero-step GitHub Actions runner failures, see the [read-only Rust admission diagnostic and independent-administrator workflow](docs/GITHUB_ACTIONS_RUNNER_ADMISSION_DIAGNOSTICS.md). This tool does not grant private-source export authorization or fix billing. Refer to [organization sync](docs/org-sync.md) for the existing safe repository synchronization process.
+
 ## Canonical naming and documentation migration
 
 Migration rollout: [50-organization Python-to-Rust PR inventory and CI status](docs/RUST_MIGRATION_ROLLOUT_2026-10-21.md).
