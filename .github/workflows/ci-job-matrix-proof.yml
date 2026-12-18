@@ -1,0 +1,36 @@
+name: CI job evidence matrix proof
+on:
+  pull_request:
+    paths:
+      - 'governance/ci-job-matrix-precedence.smt2'
+      - 'governance/ci-zero-step-classifier.mjs'
+      - 'governance/ci-zero-step-classifier.test.mjs'
+      - '.github/workflows/ci-job-matrix-proof.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check exact model and classifier regressions
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends z3
+          timeout 30 z3 governance/ci-job-matrix-precedence.smt2 > "$RUNNER_TEMP/proof"
+          { for i in {1..7}; do echo unsat; done; for i in {1..4}; do echo sat; done; } > "$RUNNER_TEMP/expected"
+          cat "$RUNNER_TEMP/proof"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/proof"
+          node --test governance/ci-zero-step-classifier.test.mjs
+          git diff --quiet HEAD --
+          echo 'JOB_MATRIX_ABSTRACT_PASS obligations=7 witnesses=4'
