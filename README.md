@@ -48,6 +48,12 @@ Per-backend CODEOWNERS, access control, issues, releases and branch protection m
 
 Contributor and agent reviews should use the [controlled-dynamism checklist](docs/AOT_ZERO_GC_DYNAMISM_POLICY.md) together with the [11-backend capability matrix](https://github.com/atto-lang/.github/blob/main/docs/compiler-feature-matrix.md). Neither document certifies whole-process zero GC, secure native multi-tenancy, or hard-real-time deadlines.
 
+Migration rollout: [50-organization Python-to-Rust PR inventory and CI status](docs/RUST_MIGRATION_ROLLOUT_2026-10-21.md).
+
+## AOT and zero-GC language design
+
+**New compiler/runtime feature reviews must follow [the controlled-dynamism policy](docs/AOT_ZERO_GC_DYNAMISM_POLICY.md)** and [agent directives](AGENTS.md). Full *guest* AOT is not the same as an AOT host runtime; guest zero tracing-GC is not the same as whole-process zero-GC. Reject uncontrolled dynamic code generation in sealed AOT while preserving statically generated proxies, virtual dispatch and ownership-safe actors.
+
 ## Repository boundaries and AttoLang migration (2026-11-08)
 This private `.github` repository governs the **legacy `ores-truffle-oreslang` organization**: Rust-only first-party tooling, review/security policy, CI evidence and repo-by-repo migration coordination. It is **not** an AttoLang compiler or an AttoCo hosting product. The public language is **AttoLang**; existing `oreslang-*` names, `.ores` compatibility and package/CLI identities must not be broken by documentation-only branding changes.
 

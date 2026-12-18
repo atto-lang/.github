@@ -6,6 +6,12 @@
 
 Do **not** add `.py` test scripts, `python -m unittest`, or Python-based new test utilities. When modifying a legacy Python-based compiler pilot or test, prioritize a separate migration to Rust, retain parity fixtures, and remove Python only after the replacement is demonstrably equivalent. Existing legacy Python tests are transitional technical debt, **not evidence of Rust migration**. Do not silently delete tests or claim an unported Python compiler is Rust.
 
+This rule applies across all repositories, including compiler backends, examples, benchmarks, workflows, and documentation. Language implementations written in Java, LLVM/other native languages, .NET, etc. remain in their existing implementation languages; **the Python-to-Rust mandate applies to Python tooling and Python implementations**.
+
+## Full-AOT and zero-GC review gate
+
+For any compiler/language/runtime change, follow [controlled dynamism, static proxies, ownership and AOT/GC evidence requirements](docs/AOT_ZERO_GC_DYNAMISM_POLICY.md). State the execution/memory profile, build-time reachability plan, ownership and cleanup path, positive and negative `.atto` tests, and exact-head stepful execution evidence. Do not silently add runtime `eval`, reflection or JIT fallback to a sealed full-AOT path. This is additive to the Rust-only tooling policy above.
+
 ## Requirements for each compiler/runtime PR
 
 1. Compile and execute the **actual** target (native Rust executable, WebAssembly guest, JVM/GraalVM Native Image, or other platform binary); use Rust test drivers where feasible.
