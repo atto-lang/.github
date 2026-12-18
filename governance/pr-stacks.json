@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "description": "Catalog of PR stacks for the atto-lang organization. A stack is a merge-ordering grouping, expressed as a stack:<name> label on each member PR. A PR may belong to multiple stacks. Stacks never change approval requirements; they only constrain merge order and backlog sequencing.",
+  "ordering_rules": [
+    "Members of a stack merge in dependency order: foundational first, dependents after their prerequisites are merged.",
+    "A dependent PR is not merge-eligible until every earlier member of the stack it depends on is merged (or explicitly dispositioned as superseded).",
+    "Multi-stack membership: a PR may carry several stack:<name> labels; it must satisfy the ordering of each stack it belongs to.",
+    "A stack label alone does not block merge via GitHub; the merge-backlog agent (atto-merge-backlog skill) reads stack labels to sequence merges."
+  ],
+  "stacks": [
+    {
+      "name": "compiler-aot",
+      "description": "Sealed AOT / zero-guest-GC compiler pipeline work; merge in dependency order from front-end through codegen to runtime.",
+      "canonical_order_hint": "front-end -> MIR -> codegen -> AOT runtime -> stdlib"
+    },
+    {
+      "name": "source-parity",
+      "description": "Atto-source parity rollout with the legacy oreslang organization (governance/atto-source-parity-rollout-20261121.md)."
+    },
+    {
+      "name": "docs-governance",
+      "description": "Documentation and governance-policy changes; typically small and independently mergeable."
+    },
+    {
+      "name": "tooling-rust",
+      "description": "Rust tooling crates and CI gates (tools/*); policy-first: shared gates land before consumers rely on them."
+    }
+  ],
+  "provisioning": "Stack labels are created on demand per repository (stack:<name>); ai:<flavor> labels come from governance/ai-flavor-labels.json."
+}

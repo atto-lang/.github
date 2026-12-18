@@ -49,6 +49,28 @@ Canonical label names, descriptions, and intended behavior are recorded in [`gov
 
 Label names alone do **not** create enforcement in GitHub: the authorized automation must read current labels **again immediately before** `markPullRequestReadyForReview` and before merge, and fail closed if labels cannot be read. Do not auto-clear `keep-as-draft`, `keep-draft`, or `not-ready`. A manual Ready transition with `keep-as-draft` or `keep-draft` still present must trigger authorized re-draft after live verification, **not** merge eligibility. With `not-ready` alone, block auto-promotion and merging but do not claim it is a permanent Draft-state label. The controller must be protected by an issuer-bound required status check to close readiness/label races; a documentation-only advisory cannot mutate PR state or install that check.
 
+## Size-tiered AI approval policy (PRs opened on/after 2026-12-18)
+
+Independently of the review-clock table above, PR **size** drives how many distinct AI agents must approve, gated by the PR's creation date:
+
+| PR opened on/after | Changed files | Required AI approvals |
+| --- | --- | --- |
+| 2026-12-18 | 0–2 | **Exempt** — no size-tier AI approval required |
+| 2026-12-18 | 3–8 | **Two distinct** AI agents |
+| 2026-12-18 | >8 | **Three distinct flavors** — one each of Gemini, OpenAI, Anthropic |
+
+PRs opened **before** 2026-12-18 are exempt from this rule entirely (the review-clock table still governs them).
+
+- **Flavor identification is label-based.** The approving agent applies its `ai:<flavor>` label — `ai:gemini`, `ai:openai`, or `ai:anthropic` — when it reviews and approves. Labels are matched case-insensitively; an unknown `ai:*` label fails the check closed with a reason. Catalog: [`governance/ai-flavor-labels.json`](governance/ai-flavor-labels.json).
+- **Changed-file count** is the exact `git diff --name-only base...head` count, not a capped API page.
+- **Enforcement** is the `size-tier-approval` required status check, implemented by the Rust gate in `tools/merge-review-policy` (`size_tier` module, `size-tier-gate` binary) and the reusable workflow `.github/workflows/reusable-size-tier-approval.yml`. Consuming repositories call the reusable workflow on `pull_request` events (`opened`, `synchronize`, `reopened`, `labeled`, `unlabeled`).
+- This rule **adds to** the review-clock requirements; it does not replace the one-human-approval rule or the fast lane. A PR must satisfy both.
+- AI approvals remain current-head attestations: a push that changes the diff supersedes the tier evidence, and the check recomputes on every `synchronize`.
+
+### PR stacking (merge-order labels)
+
+A PR may belong to one or more **stacks**, expressed as `stack:<name>` labels (multi-stack membership is allowed; e.g. a PR touching both compiler and docs carries `stack:compiler-aot` and `stack:docs-governance`). Stacks affect **merge order only** — they never change approval requirements. Stack labels let the merge-backlog agent sequence dependent PRs (foundational first) so blocked stacks do not stall unrelated repos. Catalog and ordering rules: [`governance/pr-stacks.json`](governance/pr-stacks.json) and [`docs/PR_STACKING_STRATEGY.md`](docs/PR_STACKING_STRATEGY.md).
+
 ## Mandatory competing/overlapping PR audit — before every merge
 
 **Before authorizing any merge (especially in the 72h–240h fast lane)**, the reviewing+merging agent MUST:

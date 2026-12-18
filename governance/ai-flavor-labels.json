@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "description": "AI flavor labels for the size-tier approval policy. PRs opened on/after 2026-12-18 with >2 changed files need 2 distinct AI agent approvals; >8 changed files need all 3 distinct flavors. The approving agent applies its ai:<flavor> label; the size-tier-approval required check verifies the tier. This catalog alone does not provision GitHub labels.",
+  "gate_date": "2026-12-18",
+  "tiers": {
+    "exempt": "0 or 1 or 2 changed files (or PRs opened before gate_date): no size-tier AI approval required",
+    "two_distinct": "3..8 changed files: at least 2 distinct ai:<flavor> labels",
+    "three_flavors": "more than 8 changed files: at least one each of ai:gemini, ai:openai, ai:anthropic"
+  },
+  "labels": [
+    {
+      "name": "ai:gemini",
+      "color": "1D76DB",
+      "description": "AI approval: Google Gemini agent reviewed and approved this PR (size-tier policy)"
+    },
+    {
+      "name": "ai:openai",
+      "color": "0E8A16",
+      "description": "AI approval: OpenAI agent reviewed and approved this PR (size-tier policy)"
+    },
+    {
+      "name": "ai:anthropic",
+      "color": "D93F0B",
+      "description": "AI approval: Anthropic agent reviewed and approved this PR (size-tier policy)"
+    }
+  ],
+  "stacking": {
+    "description": "Stack membership is orthogonal to approval tiers: a PR may carry several stack:<name> labels (multi-stack membership). Stacks affect merge ORDER only, never the approval requirement.",
+    "label_prefix": "stack:",
+    "catalog": "governance/pr-stacks.json"
+  }
+}
