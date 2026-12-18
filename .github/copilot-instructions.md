@@ -1,3 +1,3 @@
-# AttoLang GitHub Copilot instructions
+# AttoLang AI contributor instructions
 
-Apply [the organization AOT / zero-GC controlled-dynamism directive](../docs/AOT_ZERO_GC_DYNAMISM_POLICY.md) and [AGENTS.md](../AGENTS.md). Avoid runtime eval, runtime class/method generation, unbounded reflection or hidden interpreter fallback in sealed AOT. Favor compile-time proxies/dispatch metadata and lifetime-checked actor/task/closure allocations. Annotate execution profile and memory claim, add negative-before-IR `.atto` tests, and never call parser-only or zero-step CI guest execution. Preserve the no-Python/Rust-only tooling rule.
+Follow [AGENTS.md](../AGENTS.md) and [the AOT/zero-GC policy](../docs/AOT_ZERO_GC_DYNAMISM_POLICY.md). Avoid unbounded runtime dynamism in sealed full-guest-AOT profiles. Produce static proxies/reflection metadata, check closure/actor/task-frame lifetime and bounded cleanup, and separate host AOT from guest AOT and process GC from guest GC. Reject unsupported constructs before IR. Require real positive/negative `.atto` compiler tests, executed target evidence and independent review; zero-step CI is NOT_EXECUTED.
