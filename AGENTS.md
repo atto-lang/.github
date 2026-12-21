@@ -95,3 +95,32 @@ Report merged PR URLs/SHAs, readiness-cycle age, draft-to-ready promotions, hold
 ## Sealed AOT and zero-guest-GC review policy
 
 Follow the [controlled-dynamism review checklist](docs/AOT_ZERO_GC_DYNAMISM_POLICY.md) together with the [compiler capability matrix](https://github.com/atto-lang/.github/blob/main/docs/compiler-feature-matrix.md). These are architectural targets, **not** a modification to the draft/ready review clock, independent approvals, private-source controls, required checks or merge-first governance above.
+
+## AI authorship and model provenance
+
+Follow the [canonical AttoLang policy](https://github.com/atto-lang/.github/blob/main/AGENTS.md#ai-authorship-and-model-provenance) on every AI-created or AI-assisted change.
+
+- End each AI-assisted commit message with a blank line and these Git trailers, one per line. Replace placeholders with runtime-reported values. Use `unknown` for unavailable fields. Never infer a model from an account, tool, writing style or requested alias.
+
+```text
+AI-Assisted: true
+AI-Provider: <provider>
+AI-Model: <exact-model-id>
+AI-Agent: <agent-or-harness>
+AI-Role: <contribution>
+AI-Attribution: self-reported
+```
+
+- In every PR you open or update, maintain an **AI provenance** section listing each contributor's provider, model, agent, role and evidence level. Distinguish who opened the PR from who wrote, tested, reviewed or integrated the change. Identify your model in AI reviews separately.
+- Apply the corresponding lowercase PR labels `ai:<provider>`, `model:<model>`, `agent:<agent>`, `ai-role:<role>` and `provenance:self-reported`. Use `authorship:multi-model` for multiple contributing models. Preserve other contributors' labels and all governance holds. If labels are unavailable or unauthorized, record the missing labels in the PR and report the gap.
+- Preserve attribution through amendments, rebases, cherry-picks, conflict resolution and squash merges. Retain each contributor's role and add your own. Never claim verified identity without independent evidence. Keep human Git identities intact and omit secrets, private prompts and sensitive identifiers. Attribution never substitutes for tests or approvals.
+
+### Organization-wide attribution rules
+
+This policy applies to all AttoLang repositories, including new repositories. Keep the local instructions aligned with this section. A missing declaration means unknown authorship. Do not assume a human wrote an unattributed commit or rewrite published history to backfill guesses.
+
+Record the model that actually ran. When available and safe, include `AI-Model-Revision`, `AI-Agent-Version`, `AI-Interface`, `AI-Reasoning-Effort`, `AI-Runtime`, `AI-Quantization` and an opaque, non-sensitive `AI-Run-ID`. Separate the requested alias from the resolved model. If only the alias is known, put it in `AI-Requested-Model` and use `AI-Model: unknown`. For multiple contributors, repeat the complete trailer group per contributor in the same final block and retain their associations in the PR.
+
+Use roles such as `architecture`, `implementation`, `documentation`, `testing`, `verification`, `review`, `conflict-resolution` and `integration`. Keep reviewers separate from authors. Refresh the PR summary and contributor labels when the head changes. Normalize label values to lowercase slugs, retaining dots and hyphens. Keep exact identifiers in trailers. Never manufacture a new label from confidential or untrusted free text.
+
+Use `unknown` when identity evidence is absent, `self-reported` for agent declarations, `runtime-recorded` for trusted harness records and `attested` only for independently validated signed records bound to the repository and commit SHA. Labels and editable PR text alone cannot establish identity. Report missing evidence separately from CI results. These instructions do not install automation or change merge gates.
