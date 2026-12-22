@@ -20,3 +20,22 @@ For mutually untrusted tenants in one OS process, require an independently verif
 For the strict untrusted guest profile, forbid direct filesystem/environment/subprocess/FFI/raw descriptors and uncontrolled OS I/O; allow only brokered network I/O through revocable, generation-fenced tenant-bound socket capabilities and separately authorized connect/bind/accept/read/write rights. Deno-style flag parsing, including flags-2-env where applicable, is not itself the enforcement boundary.
 
 This document does not grant permission to mirror private source or bypass reviews, required checks, existing Rust-only tooling, sandbox capabilities or deployment approvals. Brand and repository migration do not establish backend parity.
+
+## Minimum review and test matrix
+
+| Positive evidence | Mandatory negative or stress counterpart |
+| --- | --- |
+| Static virtual dispatch and compiler-generated `Proxy<T>` wrapper | unknown target, reflection escalation, missing dispatch edge, private/static confusion |
+| AOT-linked macros/generics/reflection descriptors | runtime `eval`, code injection, open-ended class creation, hidden interpreter fallback |
+| Ownership-safe closures, moved task frames | escaping loan across `await`, closure/function sent across actor boundary, double-drop/use-after-take |
+| Actor local heap and long-lived operation churn | allocation failure, quotas, strong-cycle misuse, actor cancellation and restart with pending I/O |
+| Precompiled hot-upgrade in explicitly governed mode | unsigned/unapproved ABI, stale generation, retired frame/handle access |
+| Verified guest binary/module and allocator behavior | host-only mock, parser-only acceptance, source-free canary, `steps=[]` or `steps=null` |
+
+**Classify test oracles by enforcement stage.** Forbidden source constructs and statically provable ownership violations must produce the intended compile-time diagnostic before executable IR. Missing dispatch/cleanup edges and accidental interpreter/JIT dependencies require lowering/artifact evidence, not fabricated source errors. Stale generations, cancellation/restart races and allocation failures require actual guest runtime negative/stress execution. A zero-step runner job never satisfies any of these gates.
+
+**No promotion from TARGET to IMPLEMENTED/PARITY without real backend-specific compiler-backed guest execution and independent review.** Record separate findings for Java/GraalVM, LLVM, .NET, Wasm, Forge/Cranelift, JavaScript, Rust and HDL profiles; do not present experimental scalar code as full language support.
+
+## Governance preserved
+
+Do not bypass required reviewers, branch protection or CI; zero-step runner admission is NOT_EXECUTED. Do not transfer private source trees to unapproved organizations. Do not add Python: first-party tooling remains Rust-only under [the existing policy](RUST_ONLY_POLICY.md). This guidance is additive and does not loosen the existing ownership, actor, capability or security contracts.
