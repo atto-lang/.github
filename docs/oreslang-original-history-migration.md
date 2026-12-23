@@ -46,7 +46,7 @@ If the script reports conflicts, resolve them semantically, especially overlappi
 
 ## Known partial prior migration
 
-- Wasm [PR #16](https://github.com/atto-lang/atto-source.wasm/pull/16) merged original legacy history through `088c637d72` (1,461 commits). Its imported cutoff is reachable from current Atto main, but 199 subsequent legacy source commits existed at the audited tip and the latter tip was not available from the destination repository at audit time.
+- Wasm [PR #16](https://github.com/atto-lang/atto-runtime.wasm/pull/16) merged original legacy history through `088c637d72` (1,461 commits). Its imported cutoff is reachable from current Atto main, but 199 subsequent legacy source commits existed at the audited tip and the latter tip was not available from the destination repository at audit time.
 - HDL [PR #3](https://github.com/atto-lang/atto-source.hdl/pull/3) is a **draft file-level import**, 39/39 exact blob SHAs, not an original history import. Initial destination GHA runs concluded failure without recorded executed steps; no passing test claim is available.
 - Cranelift [PR #4](https://github.com/atto-lang/atto-source.cranelift/pull/4) copied 17 exact files, but did not establish complete source ancestry.
 - Rust [PR #232](https://github.com/atto-lang/atto-source.rs/pull/232) imported a legacy compiler under `native/`; review its integration separately from preserving the complete Oreslang source Git graph.

@@ -21,7 +21,9 @@ fn validated_binary(value: &str) -> bool {
         && path.file_name().and_then(|file| file.to_str()) == Some("gh")
         && !value.chars().any(char::is_control)
         && !value.split('/').any(|part| part == "." || part == "..")
-        && !path.components().any(|part| matches!(part, Component::ParentDir | Component::CurDir))
+        && !path
+            .components()
+            .any(|part| matches!(part, Component::ParentDir | Component::CurDir))
 }
 
 fn valid_endpoint(value: &str) -> bool {
@@ -33,20 +35,20 @@ fn valid_endpoint(value: &str) -> bool {
         "branches/main/protection",
         "collaborators/oresoftware/permission",
         "collaborators/the1mills/permission",
-    ].iter().any(|suffix| value == format!("{PREFIX}/{suffix}")) {
+    ]
+    .iter()
+    .any(|suffix| value == format!("{PREFIX}/{suffix}"))
+    {
         return true;
     }
-    for suffix in [
-        "contents/.github/CODEOWNERS?ref=",
-        "codeowners/errors?ref=",
-    ] {
+    for suffix in ["contents/.github/CODEOWNERS?ref=", "codeowners/errors?ref="] {
         if let Some(sha) = value.strip_prefix(&format!("{PREFIX}/{suffix}")) {
             return sha.len() == 40 && sha.bytes().all(|c| c.is_ascii_hexdigit());
         }
     }
-    if let Some(page) = value.strip_prefix(
-        &format!("{PREFIX}/rulesets?includes_parents=true&per_page=100&page=")
-    ) {
+    if let Some(page) = value.strip_prefix(&format!(
+        "{PREFIX}/rulesets?includes_parents=true&per_page=100&page="
+    )) {
         return page.parse::<usize>().is_ok_and(|n| (1..=100).contains(&n))
             && page.bytes().all(|c| c.is_ascii_digit())
             && !page.starts_with('0');
@@ -64,14 +66,21 @@ impl ReadOnlyGh {
             }
         };
         if !validated_binary(&executable) {
-            return Err("ATTO_GH_BIN must name a trusted absolute gh executable without traversal".into());
+            return Err(
+                "ATTO_GH_BIN must name a trusted absolute gh executable without traversal".into(),
+            );
         }
         Ok(Self { executable })
     }
 }
 
 impl Api for ReadOnlyGh {
-    fn request(&mut self, method: &str, endpoint: &str, body: Option<Value>) -> Result<Value, String> {
+    fn request(
+        &mut self,
+        method: &str,
+        endpoint: &str,
+        body: Option<Value>,
+    ) -> Result<Value, String> {
         if method != "GET" || body.is_some() {
             return Err("refused: evidence collector supports only GET with no body".into());
         }
@@ -80,10 +89,14 @@ impl Api for ReadOnlyGh {
         }
         let response = Command::new(&self.executable)
             .arg("api")
-            .arg("--hostname").arg("github.com")
-            .arg("--method").arg("GET")
-            .arg("-H").arg("Accept: application/vnd.github+json")
-            .arg("-H").arg("X-GitHub-Api-Version: 2022-11-28")
+            .arg("--hostname")
+            .arg("github.com")
+            .arg("--method")
+            .arg("GET")
+            .arg("-H")
+            .arg("Accept: application/vnd.github+json")
+            .arg("-H")
+            .arg("X-GitHub-Api-Version: 2022-11-28")
             .arg(endpoint)
             .env_remove("GH_HOST")
             .env("GH_PROMPT_DISABLED", "1")
@@ -113,12 +126,16 @@ fn run() -> Result<(), String> {
         return Ok(());
     }
     if args.len() != 1 || args[0] != "--read-only" {
-        return Err("invalid arguments: only --read-only is accepted; no apply or write mode exists".into());
+        return Err(
+            "invalid arguments: only --read-only is accepted; no apply or write mode exists".into(),
+        );
     }
     let mut api = ReadOnlyGh::new()?;
     let candidate = collect_pilot(&mut api)?;
-    println!("READ_ONLY_CANDIDATE repo=ores-truffle-oreslang/.github branch=main base_sha={}",
-        candidate.base_sha);
+    println!(
+        "READ_ONLY_CANDIDATE repo=ores-truffle-oreslang/.github branch=main base_sha={}",
+        candidate.base_sha
+    );
     println!("NOT_ENFORCEMENT_PROOF: verify required CI publisher, independent reviews and live merge-gate negative tests");
     Ok(())
 }
@@ -141,18 +158,26 @@ mod tests {
     }
     #[test]
     fn denies_relative_and_dot_paths() {
-        for value in ["gh", "./gh", "/usr/./bin/gh", "/tmp/../bin/gh",
-                      "/usr/bin/gh\n--method PATCH", "/usr/bin/sh"] {
+        for value in [
+            "gh",
+            "./gh",
+            "/usr/./bin/gh",
+            "/tmp/../bin/gh",
+            "/usr/bin/gh\n--method PATCH",
+            "/usr/bin/sh",
+        ] {
             assert!(!validated_binary(value));
         }
     }
     #[test]
     fn fixed_scope_refuses_any_other_repo_or_ambiguous_endpoint() {
-        for value in ["repos/ores-truffle-oreslang/oreslang-source.java",
-                      "repos/ores-truffle-oreslang/.github-other",
-                      "repos/ores-truffle-oreslang/.github/../settings",
-                      "repos/ores-truffle-oreslang/.github%2fsettings",
-                      "repos/ores-truffle-oreslang/.github/a\nb"] {
+        for value in [
+            "repos/ores-truffle-oreslang/oreslang-source.java",
+            "repos/ores-truffle-oreslang/.github-other",
+            "repos/ores-truffle-oreslang/.github/../settings",
+            "repos/ores-truffle-oreslang/.github%2fsettings",
+            "repos/ores-truffle-oreslang/.github/a\nb",
+        ] {
             assert!(!valid_endpoint(value), "{value}");
         }
         assert!(valid_endpoint(PREFIX));
@@ -172,7 +197,10 @@ mod tests {
             format!("{PREFIX}/rulesets?includes_parents=true&per_page=100&page=1"),
             format!("{PREFIX}/rulesets?includes_parents=true&per_page=100&page=100"),
         ] {
-            assert!(valid_endpoint(&endpoint), "rejected allowed GET: {endpoint}");
+            assert!(
+                valid_endpoint(&endpoint),
+                "rejected allowed GET: {endpoint}"
+            );
         }
     }
 
@@ -191,17 +219,28 @@ mod tests {
             format!("{PREFIX}/rulesets/123"),
             format!("{PREFIX}/branches/main?extra=1"),
             format!("{PREFIX}/branches/main#fragment"),
-            format!("{PREFIX}/codeowners/errors?ref=0123456789abcdef0123456789abcdef01234567&extra=1"),
+            format!(
+                "{PREFIX}/codeowners/errors?ref=0123456789abcdef0123456789abcdef01234567&extra=1"
+            ),
         ] {
-            assert!(!valid_endpoint(&endpoint), "accepted unrelated GET: {endpoint}");
+            assert!(
+                !valid_endpoint(&endpoint),
+                "accepted unrelated GET: {endpoint}"
+            );
         }
     }
 
     #[test]
     fn hard_rejects_all_mutations_before_subprocess_execution() {
-        let mut api = ReadOnlyGh { executable: "/nonexistent/gh".into() };
-        assert!(api.request("PATCH",PREFIX,Some(serde_json::json!({"foo":"bar"}))).is_err());
-        assert!(api.request("POST",PREFIX,None).is_err());
-        assert!(api.request("GET",PREFIX,Some(serde_json::json!({}))).is_err());
+        let mut api = ReadOnlyGh {
+            executable: "/nonexistent/gh".into(),
+        };
+        assert!(api
+            .request("PATCH", PREFIX, Some(serde_json::json!({"foo":"bar"})))
+            .is_err());
+        assert!(api.request("POST", PREFIX, None).is_err());
+        assert!(api
+            .request("GET", PREFIX, Some(serde_json::json!({})))
+            .is_err());
     }
 }

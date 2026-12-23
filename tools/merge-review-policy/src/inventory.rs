@@ -5,13 +5,18 @@ use crate::valid_repo_name;
 use std::collections::BTreeSet;
 
 pub fn parse_manifest(text: &str) -> Result<Vec<(String, String)>, String> {
-    if text.is_empty() { return Err("approved inventory file is empty".into()); }
-    if text.contains('\r') { return Err("inventory must use LF, not CRLF, line endings".into()); }
+    if text.is_empty() {
+        return Err("approved inventory file is empty".into());
+    }
+    if text.contains('\r') {
+        return Err("inventory must use LF, not CRLF, line endings".into());
+    }
     let mut found = Vec::new();
     let mut seen = BTreeSet::new();
     for (index, line) in text.lines().enumerate() {
         let line_no = index + 1;
-        let (repo, branch) = line.split_once('\t')
+        let (repo, branch) = line
+            .split_once('\t')
             .ok_or_else(|| format!("inventory line {line_no}: expected repo<TAB>branch"))?;
         if !valid_repo_name(repo) {
             return Err(format!("inventory line {line_no}: invalid repository name"));
@@ -24,14 +29,18 @@ pub fn parse_manifest(text: &str) -> Result<Vec<(String, String)>, String> {
         }
         found.push((repo.to_owned(), branch.to_owned()));
     }
-    if found.is_empty() { return Err("approved inventory contains no repository entries".into()); }
+    if found.is_empty() {
+        return Err("approved inventory contains no repository entries".into());
+    }
     found.sort();
     Ok(found)
 }
 
 pub fn verify_manifest(text: &str, live: &[(String, String)]) -> Result<(), String> {
     let approved = parse_manifest(text)?;
-    if live.is_empty() { return Err("live organization inventory is empty".into()); }
+    if live.is_empty() {
+        return Err("live organization inventory is empty".into());
+    }
     let mut actual = live.to_vec();
     actual.sort();
     if actual.windows(2).any(|w| w[0].0 == w[1].0) {
@@ -52,7 +61,10 @@ mod tests {
 
     #[test]
     fn exact_repo_and_branch_matches() {
-        let v = vec![("alpha".into(), "main".into()), ("beta".into(), "release/v1".into())];
+        let v = vec![
+            ("alpha".into(), "main".into()),
+            ("beta".into(), "release/v1".into()),
+        ];
         assert!(verify_manifest("beta\trelease/v1\nalpha\tmain\n", &v).is_ok());
     }
     #[test]
@@ -97,7 +109,10 @@ mod tests {
     }
     #[test]
     fn equal_count_with_swapped_repo_rejected() {
-        let v = vec![("alpha".into(), "main".into()), ("beta".into(), "main".into())];
+        let v = vec![
+            ("alpha".into(), "main".into()),
+            ("beta".into(), "main".into()),
+        ];
         assert!(verify_manifest("alpha\tmain\ncharlie\tmain\n", &v).is_err());
     }
     #[test]
@@ -112,7 +127,10 @@ mod tests {
     }
     #[test]
     fn duplicate_live_repo_rejected() {
-        let v = vec![("alpha".into(), "main".into()), ("alpha".into(), "main".into())];
+        let v = vec![
+            ("alpha".into(), "main".into()),
+            ("alpha".into(), "main".into()),
+        ];
         assert!(verify_manifest("alpha\tmain\n", &v).is_err());
     }
     #[test]
