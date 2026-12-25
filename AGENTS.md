@@ -1,5 +1,8 @@
 # AGENTS.md — Readiness-Cycled Merge-First Review & Draft Recovery Policy
 
+**Atto agent references** · [atto-root-prompt.md](https://gist.github.com/ORESoftware/5651b3aa82d77a4c41c7842771c267d0) · [atto-lang.md](https://gist.github.com/ORESoftware/cc7f76c0b74192c8101853693ad08cf5)
+
+
 > **Scope:** All repositories in this GitHub organization, including existing and legacy repositories.
 > **Mode:** Stealth development, merge-first integration with auditable checks.
 > **Priority:** Finish and integrate existing, ready PRs rather than create redundant PRs. Do not weaken required tests, security controls, CODEOWNERS, or branch protection.
@@ -117,3 +120,40 @@ Report merged PR URLs/SHAs, readiness-cycle age, draft-to-ready promotions, hold
 ## Sealed AOT and zero-guest-GC review policy
 
 Follow the [controlled-dynamism review checklist](docs/AOT_ZERO_GC_DYNAMISM_POLICY.md) together with the [compiler capability matrix](https://github.com/atto-lang/.github/blob/main/docs/compiler-feature-matrix.md). These are architectural targets, **not** a modification to the draft/ready review clock, independent approvals, private-source controls, required checks or merge-first governance above.
+
+## AI authorship and model provenance
+
+Follow the [canonical AttoLang policy](https://github.com/atto-lang/.github/blob/main/AGENTS.md#ai-authorship-and-model-provenance) on every AI-created or AI-assisted change.
+
+- End each AI-assisted commit message with a blank line and these Git trailers, one per line. Replace placeholders with runtime-reported values. Use `unknown` for unavailable fields. Never infer a model from an account, tool, writing style or requested alias.
+
+```text
+AI-Participation: <assisted|generated>
+AI-Assisted: true
+AI-Provider: <provider>
+AI-Model: <exact-model-id>
+AI-Agent: <agent-or-harness>
+AI-Role: <contribution>
+AI-Attribution: self-reported
+```
+
+- Use `generated` for agent-authored changes and `assisted` for human-authored changes with material AI help. Human-only work may declare `none` without model fields. Missing evidence means unknown. Prefer trusted launcher or provider records to self-identification.
+- In every PR you open or update, maintain an **AI provenance** section listing each contributor's provider, model, agent, role and evidence level. Distinguish who opened the PR from who wrote, tested, reviewed or integrated the change. Include a JSON object between `<!-- ai-provenance:start -->` and `<!-- ai-provenance:end -->` with `schema_version: 1`, `participation` and an `agents` array of provider, model, agent, role and attribution records. Include subagents. Identify your model in AI reviews separately.
+- Apply the corresponding lowercase PR labels `ai:<participation>`, `ai-provider:<provider>`, `model:<model>`, `agent:<agent>`, `ai-role:<role>` and `provenance:self-reported`. Use `authorship:multi-model` for multiple contributing models. Never use review or approval labels for authorship. Preserve other contributors' labels and all governance holds. If labels are unavailable or unauthorized, record the missing labels in the PR and report the gap.
+- Preserve attribution through amendments, rebases, cherry-picks, conflict resolution and squash merges. Retain each contributor's role and add your own. Never claim verified identity without independent evidence. Keep human Git identities intact and omit secrets, private prompts and sensitive identifiers. Attribution never substitutes for tests or approvals.
+
+### Organization-wide attribution rules
+
+This policy applies to all AttoLang repositories, including new repositories. Keep the local instructions aligned with this section. A missing declaration means unknown authorship. Do not assume a human wrote an unattributed commit or rewrite published history to backfill guesses.
+
+Record the model that actually ran. When available and safe, include `AI-Model-Revision`, `AI-Agent-Version`, `AI-Interface`, `AI-Reasoning-Effort`, `AI-Runtime`, `AI-Quantization` and an opaque, non-sensitive `AI-Run-ID`. Separate the requested alias from the resolved model. If only the alias is known, put it in `AI-Requested-Model` and use `AI-Model: unknown`. For multiple contributors, repeat the complete trailer group per contributor in the same final block and retain their associations in the PR.
+
+Use roles such as `architecture`, `implementation`, `documentation`, `testing`, `verification`, `review`, `conflict-resolution` and `integration`. Keep reviewers separate from authors. Refresh the PR summary and contributor labels when the head changes. Normalize label values to lowercase slugs, retaining dots and hyphens. Keep exact identifiers in trailers. Never manufacture a new label from confidential or untrusted free text.
+
+Use `unknown` when identity evidence is absent, `self-reported` for agent declarations, `runtime-recorded` for trusted harness records and `attested` only for independently validated signed records bound to the repository and commit SHA. Labels and editable PR text alone cannot establish identity. Report missing evidence separately from CI results. These instructions do not install automation or change merge gates.
+
+### Provenance validation and execution records
+
+When available, include a SHA-256 digest of the approved non-secret instruction configuration (`AI-Config-SHA256`), base SHA, public tool versions and permitted initiator details in the execution record. For local inference, record the model artifact SHA-256, filename, quantization, server version and non-sensitive settings. Do not expose hidden instructions or hash credentials. A Git author or co-author trailer alone cannot identify a model.
+
+A trusted checker should parse commit trailers, compare them to the structured PR record and any independent launcher evidence, and report omissions or discrepancies on each head. Keep the human-only exception. Separate label-writing permissions from code-writing permissions and derive labels from validated data. Never execute PR code with labeling privileges. A consistency check validates structure only. It cannot prove model identity. Start with advisory reporting and retain existing approval and CI requirements.
