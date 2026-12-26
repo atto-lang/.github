@@ -117,3 +117,9 @@ Report merged PR URLs/SHAs, readiness-cycle age, draft-to-ready promotions, hold
 ## Sealed AOT and zero-guest-GC review policy
 
 Follow the [controlled-dynamism review checklist](docs/AOT_ZERO_GC_DYNAMISM_POLICY.md) together with the [compiler capability matrix](https://github.com/atto-lang/.github/blob/main/docs/compiler-feature-matrix.md). These are architectural targets, **not** a modification to the draft/ready review clock, independent approvals, private-source controls, required checks or merge-first governance above.
+
+## Actor placement review for all atto-source.* contributors
+
+**ISO-002 (placement).** Trusted SHARED and ISOLATED actors may run directly under OresVM with zero TenantVMs. An untrusted actor may execute only inside exactly one live, authorized TenantVM incarnation. Every tenant-hosted actor is bound to exactly one such incarnation during execution. Neither dispatch mode establishes trust or tenant membership.
+
+Every actor incarnation has its own private heap, including SHARED actors. Parentage establishes no heap access. Test direct execution without provisioning a tenant and test denial of untrusted work without a qualified tenant. Reject fallback after revocation. See [placement clarification](https://github.com/atto-lang/atto-spec/pull/1092) and [backend work](docs/actor-placement-v1.md). Treat these as draft targets pending specification review.
