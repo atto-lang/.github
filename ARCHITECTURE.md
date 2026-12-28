@@ -4,9 +4,14 @@
 
 ## Source of truth and repository boundaries
 
-- [AttoLang specification](https://github.com/atto-lang/atto-spec): normative grammar, typing, ownership, actor/effect semantics, compatibility and approved proposals. An accepted proposal is not proof of implementation.
+- [AttoLang specification](https://github.com/atto-lang/atto-spec): normative grammar, typing, ownership, actor/effect semantics, Architecture IR candidates (folded from `atto-arch`), compatibility and approved proposals. An accepted proposal is not proof of implementation.
 - [AttoLang common source](https://github.com/atto-lang/atto-common-source): shared contracts, model types and future common semantic infrastructure where verified. Never assume common code is already linked into every backend.
 - [AttoLang platform conformance](https://github.com/atto-lang/atto-platform-conformance): portable fixtures, negative oracles, provenance and backend-specific execution receipts.
+- Foreign-actor and native ABI repositories (separate by layer and isolation boundary):
+  - [atto-actor-abi.c](https://github.com/atto-lang/atto-actor-abi.c): stateless C17 actor image/manifest descriptors, 10-bit extension negotiation (`ATTO_ACTOR_POLYGLOT_V1`, `ATTO_ACTOR_PROXY_V1`, `ATTO_ACTOR_HOTLOAD_V1`, `ATTO_ACTOR_DURABLE_V1`), upgrade compatibility, and fenced durable-turn proposal checks.
+  - [atto-polyglot-actors](https://github.com/atto-lang/atto-polyglot-actors): in-process C11 foreign-actor host (`<atto/actor.h>`) and pull-based FFI bindings (`ATTO_ACTOR_POLYGLOT_V1`).
+  - [atto-proxy-workers](https://github.com/atto-lang/atto-proxy-workers): out-of-process cross-language actor worker SDKs, framed IPC transports, and fenced listener delivery (`ATTO_ACTOR_PROXY_V1`).
+  - [atto-native-hotload.c](https://github.com/atto-lang/atto-native-hotload.c): native dynamic loading and code-generation lease lifetimes (`ATTO_ACTOR_HOTLOAD_V1`).
 - Individual **atto-source.\*** repositories: independently own parsing/admission, semantic lowering, generated target code, runtime support and local tests. The Rust browser/Wasm compiler is a constrained executable subset, not an all-language reference.
 - Backend-specific components and legacy-origin code now live under **atto-source.\*** names. Java/GraalVM and LLVM have distinct implementation paths and verification states; browser Rust-to-Wasm compilation lives in `atto-source.rs` while `atto-runtime.wasm` handles separate Wasm integration/runtime scope. Do not double-count these as independent compiler implementations.
 - [Zed-Pkg CLI](https://github.com/zed-pkg/zed-cli): external package installation, version/lockfile and provenance surfaces. The compiler must explicitly declare how manifests, import roots and package resolution interact; package-manager behavior is not language semantics.
