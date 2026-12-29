@@ -1,0 +1,11 @@
+[package]
+name = "atto-proj-sync"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Synchronize atto-lang GitHub Projects v2 Kanban boards from issues, open PRs, and main-branch commits"
+
+[workspace]
+
+[dependencies]
+serde_json = "=1.0.154"
