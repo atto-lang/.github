@@ -151,15 +151,15 @@ fn walk(dir:&Path,issues:&mut Vec<String>)->std::io::Result<()>{
         let ent=ent?;let p=ent.path();let name=ent.file_name();let name=name.to_string_lossy();
         let kind=ent.file_type()?;
         if kind.is_symlink(){
-            if matches!(p.extension().and_then(|x|x.to_str()),Some("ores"|"oreslang"|"ore")) || p.is_dir(){
+            if matches!(p.extension().and_then(|x|x.to_str()),Some("atto"|"ores"|"oreslang"|"ore")) || p.is_dir(){
                 issues.push(format!("{}: symlinked guest source or directory cannot bypass source scan",p.display()));
             }
         }else if kind.is_dir(){
             if !matches!(name.as_ref(),".git"|"target"|"node_modules"|".gradle"|"build"|"dist"){walk(&p,issues)?;}
-        }else if kind.is_file() && matches!(p.extension().and_then(|x|x.to_str()),Some("ores"|"oreslang"|"ore")){
+        }else if kind.is_file() && matches!(p.extension().and_then(|x|x.to_str()),Some("atto"|"ores"|"oreslang"|"ore")){
             // Compile-fail fixtures are verified by each real compiler, not by this advisory gate.
             let in_tests=p.components().any(|c|matches!(c.as_os_str().to_str(),Some("tests"|"test"|"fixtures")));
-            if in_tests && (name.contains(".negative.") || name.contains(".compile_fail.") || name.starts_with("unsupported-") || name.ends_with("-reject.ores")){continue;}
+            if in_tests && (name.contains(".negative.") || name.contains(".compile_fail.") || name.starts_with("unsupported-") || name.ends_with("-reject.ores") || name.ends_with("-reject.atto")){continue;}
             inspect(&p,&fs::read_to_string(&p)?,issues);
         }
     }
@@ -234,6 +234,23 @@ mod tests{
         let src=format!("let s={tick}calc {dollar}{{ a*b & c }}{tick};");
         assert!(violations(&src).is_empty(),"{:?}",violations(&src));
     }
+    #[test]
+    fn scans_current_and_legacy_sources_and_respects_fixture_exclusions() {
+        let root = env::temp_dir().join(format!("ownership-suffix-{}", process::id()));
+        fs::create_dir(&root).unwrap();
+        fs::create_dir(root.join("tests")).unwrap();
+        for name in ["current.atto", "legacy.ores", "notes.txt", "tests/example-reject.atto"] {
+            fs::write(root.join(name), "return &foo;").unwrap();
+        }
+        let mut issues = Vec::new();
+        walk(&root, &mut issues).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(issues.len(), 2, "{issues:?}");
+        for name in ["current.atto", "legacy.ores"] {
+            assert!(issues.iter().any(|issue| issue.contains(name)), "{issues:?}");
+        }
+    }
+
     #[cfg(unix)]
     #[test]fn source_symlink_is_reported(){
         use std::os::unix::fs::symlink;
@@ -242,9 +259,10 @@ mod tests{
         let target=root.join("source.ores");
         fs::write(&target,"let x=1;").unwrap();
         symlink(&target,root.join("alias.ores")).unwrap();
+        symlink(&target,root.join("alias.atto")).unwrap();
         let mut issues=Vec::new();
         walk(&root,&mut issues).unwrap();
-        assert!(issues.iter().any(|s|s.contains("symlinked guest source")));
+        assert_eq!(issues.iter().filter(|s|s.contains("symlinked guest source")).count(), 2);
         fs::remove_dir_all(&root).unwrap();
     }
 
