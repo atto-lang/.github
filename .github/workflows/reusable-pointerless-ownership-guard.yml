@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           guard=tools/check_oreslang_ownership.rs
           test -f "$guard" || { echo "Missing vendored ownership guard" >&2; exit 1; }
-          expected=c0883a3d2bf8f79c20bea1359d37ec8cb21a73c5
+          expected=8aa1753c8385fdb2e56b21f5b3328484810e4f28
           actual="$(git hash-object "$guard")"
           test "$actual" = "$expected" || {
             echo "Ownership guard SHA mismatch; expected $expected, found $actual" >&2
